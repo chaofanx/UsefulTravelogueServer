@@ -1,0 +1,119 @@
+"""FastAPI 应用入口。
+
+使用方式:
+  开发: uvicorn app.main:app --reload
+  生产: gunicorn -k uvicorn.workers.UvicornWorker -w 4 -b 0.0.0.0:8000 app.main:app
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.v1.router import router as v1_router
+from app.core.config import settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """应用生命周期管理 — 启动时初始化资源，关闭时清理。"""
+    # 启动
+    from app.core.database import engine
+
+    yield
+    # 关闭
+    await engine.dispose()
+
+
+app = FastAPI(
+    title=f"{settings.APP_NAME} API",
+    version=settings.APP_VERSION,
+    description="好用旅记 — 多人出行记账与分账小程序后端接口",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    lifespan=lifespan,
+)
+
+# ---- CORS 跨域配置 ----
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ---- 异常处理器 ----
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """HTTP 异常处理 — 统一为 {code, message, data} 格式。"""
+    # 如果 detail 已经是 dict（包含 code/message），直接使用
+    if isinstance(exc.detail, dict) and "code" in exc.detail:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "code": exc.detail.get("code", exc.status_code),
+                "message": exc.detail.get("message", str(exc.detail)),
+                "data": exc.detail.get("data"),
+            },
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "code": exc.status_code,
+            "message": str(exc.detail),
+            "data": None,
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """请求验证异常处理。"""
+    errors = exc.errors()
+    messages = []
+    for err in errors:
+        field = ".".join(str(loc) for loc in err["loc"])
+        messages.append(f"{field}: {err['msg']}")
+    return JSONResponse(
+        status_code=422,
+        content={
+            "code": 422,
+            "message": "; ".join(messages),
+            "data": None,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """全局异常处理，捕获未预料的服务器错误。"""
+    return JSONResponse(
+        status_code=500,
+        content={
+            "code": 500,
+            "message": f"服务器内部错误: {str(exc)}" if settings.DEBUG else "服务器内部错误",
+            "data": None,
+        },
+    )
+
+
+# ---- 注册路由 ----
+app.include_router(v1_router, prefix="/api/v1")
+
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return {
+        "name": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "docs": "/docs",
+    }
+
+
+@app.get("/health", include_in_schema=False)
+async def health_check():
+    return {"status": "ok"}

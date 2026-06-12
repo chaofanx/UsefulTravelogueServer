@@ -1,0 +1,27 @@
+"""统计模块接口。"""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.dependencies import get_current_user
+from app.models.user import User
+from app.services.statistics_service import get_statistics
+
+router = APIRouter()
+
+
+@router.get(
+    "/books/{book_id}/statistics",
+    response_model=None,
+    summary="获取支出统计",
+    description="获取账本的支出统计，包含分类汇总与成员分摊数据。",
+)
+async def book_statistics(
+    book_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """获取支出统计 — 统计页 onLoad 调用。"""
+    data = await get_statistics(db, book_id)
+    return {"code": 0, "message": "success", "data": data}

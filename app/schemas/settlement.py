@@ -1,0 +1,47 @@
+"""分账相关请求/响应模型。"""
+
+from pydantic import BaseModel, Field
+
+
+class SettleUser(BaseModel):
+    """分账用户信息。"""
+
+    id: int
+    nickname: str
+    avatar: str | None = ""
+    avatar_color: str | None = ""
+
+
+class SettlementItem(BaseModel):
+    """单条分账记录。"""
+
+    from_user: SettleUser
+    to_user: SettleUser
+    amount: float
+    description: str
+
+
+class SettlementData(BaseModel):
+    """分账方案数据。"""
+
+    mode: str
+    description: str
+    settlements: list[SettlementItem]
+
+
+class TeamTransfer(BaseModel):
+    """团队转账记录。"""
+
+    from_name: str = Field(..., alias="from")
+    to: str
+    amount: float
+
+    model_config = {"populate_by_name": True}
+
+
+class TeamSettlementData(BaseModel):
+    """团队总方案数据。"""
+
+    transfers: list[TeamTransfer]
+    total_transfers: int
+    total_amount: float

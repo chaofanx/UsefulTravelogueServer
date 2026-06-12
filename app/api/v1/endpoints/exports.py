@@ -1,0 +1,35 @@
+"""导出模块接口。"""
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.dependencies import get_current_user
+from app.models.user import User
+from app.services.export_service import generate_excel
+
+router = APIRouter()
+
+
+@router.get(
+    "/books/{book_id}/export",
+    response_class=StreamingResponse,
+    summary="导出 Excel",
+    description="导出账本数据为 Excel 文件，包含账单明细、分类汇总、分账方案三个工作表。",
+)
+async def export_excel(
+    book_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """导出 Excel — 统计页点击「导出为 Excel 表格」。"""
+    excel_bytes = await generate_excel(db, book_id)
+
+    return StreamingResponse(
+        excel_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename=travelogue_book_{book_id}.xlsx"
+        },
+    )
