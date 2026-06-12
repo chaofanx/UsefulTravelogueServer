@@ -1,0 +1,33 @@
+"""反馈模块接口。"""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.dependencies import get_current_user
+from app.models.user import User
+from app.schemas.feedback import CreateFeedbackRequest
+from app.services.feedback_service import create_feedback
+
+router = APIRouter()
+
+
+@router.post(
+    "/feedback",
+    response_model=None,
+    summary="提交反馈",
+    description="用户提交使用反馈或建议。",
+)
+async def submit_feedback(
+    body: CreateFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """提交反馈 — 设置页意见反馈入口。"""
+    data = await create_feedback(
+        db,
+        user_id=current_user.id,
+        type=body.type,
+        content=body.content,
+    )
+    return {"code": 0, "message": "success", "data": data}

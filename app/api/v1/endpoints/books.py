@@ -30,7 +30,7 @@ async def list_books(
 ):
     """获取账本列表 — 首页 onLoad / onShow 调用。"""
     data = await get_book_list(db, current_user)
-    return {"code": 0, "message": "success", "data": data["books"], "total": data["total"]}
+    return {"code": 0, "message": "success", "data": {"books": data["books"], "total": data["total"]}}
 
 
 @router.post(

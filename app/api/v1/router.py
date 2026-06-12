@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     bills,
     books,
     exports,
+    feedback,
     members,
     schedules,
     settlements,
@@ -23,3 +24,4 @@ router.include_router(members.router, tags=["成员模块"])
 router.include_router(statistics.router, tags=["统计模块"])
 router.include_router(settlements.router, tags=["分账模块"])
 router.include_router(exports.router, tags=["导出模块"])
+router.include_router(feedback.router, tags=["反馈模块"])
