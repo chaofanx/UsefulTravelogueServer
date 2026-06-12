@@ -22,13 +22,7 @@ cd UsefulTravelogueServer
 
 ### 2. 创建虚拟环境并安装依赖
 
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-或者使用 uv：
+使用 uv：
 
 ```bash
 uv pip install -r pyproject.toml
