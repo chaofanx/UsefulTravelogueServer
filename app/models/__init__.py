@@ -4,5 +4,6 @@ from app.models.member import BookMember
 from app.models.bill import Bill
 from app.models.schedule import Schedule
 from app.models.feedback import Feedback
+from app.models.system_config import SystemConfig
 
-__all__ = ["User", "Book", "BookMember", "Bill", "Schedule", "Feedback"]
+__all__ = ["User", "Book", "BookMember", "Bill", "Schedule", "Feedback", "SystemConfig"]

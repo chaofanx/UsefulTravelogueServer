@@ -16,6 +16,7 @@ class BillItem(BaseModel):
     time: str | None = ""
     date: str | None = ""
     remark: str | None = ""
+    exclude_from_split: bool = False
     created_at: datetime
     split_participants: list[str] | None = None
     member_aliases: dict[str, str] | None = None
@@ -49,6 +50,12 @@ class CreateBillRequest(BaseModel):
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16, description="日期，默认当天")
     time: str | None = Field(None, max_length=8, description="时间，默认当前时分")
+    icon: str | None = Field(
+        None, max_length=32, description="自定义图标 emoji，仅「其他」分类生效"
+    )
+    exclude_from_split: bool | None = Field(
+        None, description="是否不计入分账（高级会员功能）"
+    )
     split_participants: list[str] | None = Field(
         None, description="分账参与人名称列表；null/空 = 全员参与"
     )
@@ -66,6 +73,12 @@ class UpdateBillRequest(BaseModel):
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16)
     time: str | None = Field(None, max_length=8)
+    icon: str | None = Field(
+        None, max_length=32, description="自定义图标 emoji，仅「其他」分类生效"
+    )
+    exclude_from_split: bool | None = Field(
+        None, description="是否不计入分账（高级会员功能）"
+    )
     split_participants: list[str] | None = Field(
         None, description="分账参与人名称列表"
     )

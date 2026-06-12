@@ -12,6 +12,22 @@ from app.services.bill_service import create_bill, delete_bill, get_bills, updat
 router = APIRouter()
 
 
+def _check_vip_bill_features(user: User, remark: str | None, exclude_from_split: bool | None) -> None:
+    """备注与不计入分账为高级会员专属功能。"""
+    if user.vip:
+        return
+    if remark:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": 403, "message": "填写备注是高级会员专属功能"},
+        )
+    if exclude_from_split:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": 403, "message": "不计入分账是高级会员专属功能"},
+        )
+
+
 @router.get(
     "/books/{book_id}/bills",
     response_model=None,
@@ -45,6 +61,7 @@ async def add_bill(
     db: AsyncSession = Depends(get_db),
 ):
     """添加账单 — 记一笔页面点击确认。"""
+    _check_vip_bill_features(current_user, body.remark, body.exclude_from_split)
     data = await create_bill(
         db,
         book_id=book_id,
@@ -55,6 +72,8 @@ async def add_bill(
         date=body.date,
         time=body.time,
         payer_id=current_user.id,
+        icon=body.icon,
+        exclude_from_split=body.exclude_from_split,
         split_participants=body.split_participants,
         member_aliases=body.member_aliases,
     )
@@ -75,6 +94,7 @@ async def edit_bill(
     db: AsyncSession = Depends(get_db),
 ):
     """更新账单 — 编辑模式保存修改。"""
+    _check_vip_bill_features(current_user, body.remark, body.exclude_from_split)
     try:
         data = await update_bill(
             db,
@@ -85,6 +105,8 @@ async def edit_bill(
             remark=body.remark,
             date=body.date,
             time=body.time,
+            icon=body.icon,
+            exclude_from_split=body.exclude_from_split,
             split_participants=body.split_participants,
             member_aliases=body.member_aliases,
         )

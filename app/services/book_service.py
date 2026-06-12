@@ -66,7 +66,19 @@ async def create_book(
 
     Returns:
         创建后的账本详情字典。
+
+    Raises:
+        PermissionError: 普通用户已创建过账本时抛出。
     """
+    # 普通用户仅允许创建一个账本（删除后可重新创建），高级会员无限制
+    if not user.vip:
+        count_result = await db.execute(
+            select(func.count(Book.id)).where(Book.creator_id == user.id)
+        )
+        existing = count_result.scalar() or 0
+        if existing >= 1:
+            raise PermissionError("普通用户仅可创建一个账本，升级高级会员可创建多个")
+
     book = Book(
         creator_id=user.id,
         title=title,

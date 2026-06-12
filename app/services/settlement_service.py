@@ -214,9 +214,12 @@ async def _traditional_settlement(db: AsyncSession, book_id: int) -> dict:
 async def _load_bills_and_members(
     db: AsyncSession, book_id: int
 ) -> tuple[list[Bill], list[BookMember]]:
-    """加载账单和成员数据。"""
+    """加载参与分账的账单和成员数据（排除标记为不计入分账的账单）。"""
     bill_result = await db.execute(
-        select(Bill).where(Bill.book_id == book_id)
+        select(Bill).where(
+            Bill.book_id == book_id,
+            Bill.exclude_from_split.is_(False),
+        )
     )
     bills = list(bill_result.scalars().all())
 

@@ -72,7 +72,9 @@ async def get_bills(
             "amount": float(bill.amount),
             "payer": bill.payer,
             "time": bill.time or "",
+            "date": bill.date,
             "remark": bill.remark or "",
+            "exclude_from_split": bill.exclude_from_split,
             "created_at": bill.created_at,
             "split_participants": bill.split_participants,
             "member_aliases": bill.member_aliases,
@@ -106,6 +108,8 @@ async def create_bill(
     date: str | None = None,
     time: str | None = None,
     payer_id: int | None = None,
+    icon: str | None = None,
+    exclude_from_split: bool | None = None,
     split_participants: list | None = None,
     member_aliases: dict | None = None,
 ) -> dict:
@@ -121,6 +125,8 @@ async def create_bill(
         date: 日期，默认今天。
         time: 时间，默认当前时分。
         payer_id: 付款人用户 ID。
+        icon: 自定义图标 emoji，仅「其他」分类生效。
+        exclude_from_split: 是否不计入分账。
 
     Returns:
         创建后的账单字典。
@@ -128,13 +134,14 @@ async def create_bill(
     bill = Bill(
         book_id=book_id,
         category=category,
-        icon=get_icon_for_category(category),
+        icon=_resolve_icon(category, icon),
         amount=round(amount, 2),
         payer=payer,
         payer_id=payer_id,
         time=time or now_time_str(),
         date=date or today_str(),
         remark=remark or "",
+        exclude_from_split=bool(exclude_from_split),
         split_participants=split_participants,
         member_aliases=member_aliases,
     )
@@ -153,6 +160,8 @@ async def update_bill(
     remark: str | None = None,
     date: str | None = None,
     time: str | None = None,
+    icon: str | None = None,
+    exclude_from_split: bool | None = None,
     split_participants: list | None = None,
     member_aliases: dict | None = None,
 ) -> dict:
@@ -167,6 +176,8 @@ async def update_bill(
         remark: 新备注。
         date: 新日期。
         time: 新时间。
+        icon: 自定义图标 emoji，仅「其他」分类生效。
+        exclude_from_split: 是否不计入分账。
 
     Returns:
         更新后的账单字典。
@@ -181,7 +192,9 @@ async def update_bill(
 
     if category is not None:
         bill.category = category
-        bill.icon = get_icon_for_category(category)
+        bill.icon = _resolve_icon(category, icon)
+    elif icon is not None:
+        bill.icon = _resolve_icon(bill.category, icon)
     if amount is not None:
         bill.amount = round(amount, 2)
     if payer is not None:
@@ -192,6 +205,8 @@ async def update_bill(
         bill.date = date
     if time is not None:
         bill.time = time
+    if exclude_from_split is not None:
+        bill.exclude_from_split = exclude_from_split
     if split_participants is not None:
         bill.split_participants = split_participants
     if member_aliases is not None:
@@ -220,6 +235,13 @@ async def delete_bill(db: AsyncSession, bill_id: int) -> None:
     await db.flush()
 
 
+def _resolve_icon(category: str, icon: str | None) -> str:
+    """计算账单图标：「其他」分类允许自定义 emoji，否则按分类映射。"""
+    if category == "其他" and icon:
+        return icon
+    return get_icon_for_category(category)
+
+
 def _format_bill_item(bill: Bill) -> dict:
     """将 Bill ORM 对象格式化为前端需要的字典。"""
     return {
@@ -231,6 +253,7 @@ def _format_bill_item(bill: Bill) -> dict:
         "time": bill.time or "",
         "date": bill.date,
         "remark": bill.remark or "",
+        "exclude_from_split": bill.exclude_from_split,
         "created_at": bill.created_at,
         "split_participants": bill.split_participants,
         "member_aliases": bill.member_aliases,

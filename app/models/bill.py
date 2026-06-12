@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, JSON, Numeric, String, text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, JSON, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -34,6 +34,9 @@ class Bill(Base):
     remark: Mapped[str | None] = mapped_column(String(200), nullable=True)
     split_participants: Mapped[list | None] = mapped_column(
         JSON(), nullable=True, default=None
+    )
+    exclude_from_split: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("0")
     )
     member_aliases: Mapped[dict | None] = mapped_column(
         JSON(), nullable=True, default=None

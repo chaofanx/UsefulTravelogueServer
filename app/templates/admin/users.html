@@ -1,0 +1,61 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header bg-white">
+    <h5 class="mb-0">用户管理 <span class="badge bg-secondary">{{ users|length }}</span></h5>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>昵称</th>
+          <th>openid</th>
+          <th>用户类型</th>
+          <th>创建账本</th>
+          <th>参与账本</th>
+          <th>注册时间</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.id }}</td>
+          <td>
+            {% if u.avatar %}<img src="{{ u.avatar }}" class="rounded-circle me-1" width="24" height="24">{% endif %}
+            {{ u.nickname or '（未设置）' }}
+          </td>
+          <td><code class="small">{{ u.openid[:24] }}{% if u.openid|length > 24 %}…{% endif %}</code></td>
+          <td>
+            {% if u.vip %}
+            <span class="badge bg-warning text-dark">高级会员</span>
+            {% else %}
+            <span class="badge bg-secondary">普通用户</span>
+            {% endif %}
+          </td>
+          <td>{{ u.created_book_count }}</td>
+          <td>{{ u.joined_book_count }}</td>
+          <td class="small text-muted">{{ u.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="text-end">
+            <form method="post" action="/admin/users/{{ u.id }}/vip" class="d-inline">
+              <input type="hidden" name="vip" value="{{ 0 if u.vip else 1 }}">
+              <button type="submit" class="btn btn-sm {% if u.vip %}btn-outline-secondary{% else %}btn-outline-warning{% endif %}">
+                {% if u.vip %}降为普通{% else %}升级会员{% endif %}
+              </button>
+            </form>
+            <form method="post" action="/admin/users/{{ u.id }}/delete" class="d-inline"
+                  onsubmit="return confirm('确定删除用户「{{ u.nickname or u.id }}」吗？\n该用户的所有记录将被删除；不再有注册用户的账本也会一并删除。');">
+              <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">暂无用户</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

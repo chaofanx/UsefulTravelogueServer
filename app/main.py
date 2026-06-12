@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.admin import router as admin_router
 from app.api.v1.router import router as v1_router
 from app.core.config import settings
 
@@ -59,6 +60,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
                 "message": exc.detail.get("message", str(exc.detail)),
                 "data": exc.detail.get("data"),
             },
+            headers=exc.headers,
         )
     return JSONResponse(
         status_code=exc.status_code,
@@ -67,6 +69,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
             "message": str(exc.detail),
             "data": None,
         },
+        headers=exc.headers,
     )
 
 
@@ -103,6 +106,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # ---- 注册路由 ----
 app.include_router(v1_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/admin", include_in_schema=False)
 
 
 @app.get("/", include_in_schema=False)

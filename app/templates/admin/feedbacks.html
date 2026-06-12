@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header bg-white">
+    <h5 class="mb-0">反馈列表 <span class="badge bg-secondary">{{ feedbacks|length }}</span></h5>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 60px">ID</th>
+          <th style="width: 120px">类型</th>
+          <th>内容</th>
+          <th style="width: 140px">用户</th>
+          <th style="width: 160px">提交时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fb in feedbacks %}
+        <tr>
+          <td>{{ fb.id }}</td>
+          <td><span class="badge bg-info text-dark">{{ fb.type }}</span></td>
+          <td style="white-space: pre-wrap">{{ fb.content }}</td>
+          <td>{{ fb.user_nickname }}</td>
+          <td class="small text-muted">{{ fb.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">暂无反馈</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

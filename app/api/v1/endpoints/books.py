@@ -46,14 +46,20 @@ async def create_book_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """创建账本 — 首页新建账本浮层点击「完成」。"""
-    data = await create_book(
-        db,
-        user=current_user,
-        title=body.title,
-        cover=body.cover,
-        cover_color=body.cover_color,
-        date=body.date,
-    )
+    try:
+        data = await create_book(
+            db,
+            user=current_user,
+            title=body.title,
+            cover=body.cover,
+            cover_color=body.cover_color,
+            date=body.date,
+        )
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": 403, "message": str(e)},
+        )
     return {"code": 0, "message": "success", "data": data}
 
 

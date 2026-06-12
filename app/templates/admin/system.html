@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white">
+        <h5 class="mb-0">关于信息</h5>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small">小程序「个人中心 → 关于好用旅记」弹窗展示的内容。</p>
+        <form method="post" action="/admin/system/about">
+          <textarea name="about" class="form-control mb-3" rows="6" required>{{ about }}</textarea>
+          <button type="submit" class="btn btn-success">保存</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white">
+        <h5 class="mb-0">「其他」分类可选 emoji</h5>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small">记一笔选择「其他」分类时可更换的图标列表，用空格、逗号或换行分隔。</p>
+        <form method="post" action="/admin/system/emojis">
+          <textarea name="emojis" class="form-control mb-3" rows="3" required>{{ emojis_text }}</textarea>
+          <button type="submit" class="btn btn-success">保存</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

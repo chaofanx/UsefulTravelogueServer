@@ -65,15 +65,16 @@ async def get_statistics(
     # 按金额降序排列
     categories.sort(key=lambda c: c["value"], reverse=True)
 
-    # 按成员统计：已付金额
+    # 按成员统计：已付金额（不计入分账的账单不参与个人收支计算）
+    split_bills = [b for b in bills if not b.exclude_from_split]
     member_paid: dict[str, float] = defaultdict(float)
-    for bill in bills:
+    for bill in split_bills:
         member_paid[bill.payer] += float(bill.amount)
 
     # 按成员统计：应付金额（按每笔账单的参与人计算）
     member_nicknames = {m.nickname for m in members}
     member_should_pay: dict[str, float] = defaultdict(float)
-    for bill in bills:
+    for bill in split_bills:
         if bill.split_participants and len(bill.split_participants) > 0:
             participants = [
                 n for n in bill.split_participants if n in member_nicknames

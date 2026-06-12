@@ -1,6 +1,6 @@
 """导出模块接口。"""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +16,7 @@ router = APIRouter()
     "/books/{book_id}/export",
     response_class=StreamingResponse,
     summary="导出 Excel",
-    description="导出账本数据为 Excel 文件，包含账单明细、分类汇总、分账方案三个工作表。",
+    description="导出账本数据为 Excel 文件，包含账单明细、分类汇总、分账方案三个工作表。高级会员专属。",
 )
 async def export_excel(
     book_id: int,
@@ -24,6 +24,11 @@ async def export_excel(
     db: AsyncSession = Depends(get_db),
 ):
     """导出 Excel — 统计页点击「导出为 Excel 表格」。"""
+    if not current_user.vip:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": 403, "message": "导出 Excel 是高级会员专属功能"},
+        )
     excel_bytes = await generate_excel(db, book_id)
 
     return StreamingResponse(
