@@ -37,5 +37,6 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [[tool.uv.index]]
+name = "default"
 url = "https://pypi.tuna.tsinghua.edu.cn/simple"
 default = true
