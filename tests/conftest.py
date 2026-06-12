@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.core.database import Base, get_db
 from app.main import app
 
-# 测试数据库 URL（使用 SQLite 内存数据库简化测试，可选扩展为 PostgreSQL 测试库）
+# 测试数据库 URL（使用 SQLite 内存数据库简化测试，可选扩展为 MySQL 测试库）
 TEST_DATABASE_URL = "sqlite+aiosqlite:///./test.db"
 
 

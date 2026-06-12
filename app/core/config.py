@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
 
     # ---- 数据库 ----
-    DATABASE_URL: str = "postgresql+asyncpg://travelogue:travelogue123@localhost:5432/travelogue_db"
+    DATABASE_URL: str = "mysql+asyncmy://travelogue:travelogue123@localhost:3306/travelogue_db"
 
     # ---- JWT ----
     JWT_SECRET_KEY: str = "change-me-to-a-random-jwt-secret-key"

@@ -1,23 +1,28 @@
 version: "3.9"
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: travelogue-postgres
+  mysql:
+    image: mysql:9.0
+    container_name: travelogue-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_USER: travelogue
-      POSTGRES_PASSWORD: travelogue123
-      POSTGRES_DB: travelogue_db
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: travelogue_db
+      MYSQL_USER: travelogue
+      MYSQL_PASSWORD: travelogue123
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U travelogue -d travelogue_db"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "travelogue", "-ptravelogue123"]
       interval: 10s
       timeout: 5s
       retries: 5
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
 
   app:
     build: .
@@ -26,10 +31,10 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://travelogue:travelogue123@postgres:5432/travelogue_db
+      DATABASE_URL: mysql+asyncmy://travelogue:travelogue123@mysql:3306/travelogue_db
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
 
 volumes:
-  postgres_data:
+  mysql_data:

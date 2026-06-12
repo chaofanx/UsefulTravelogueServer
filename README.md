@@ -7,7 +7,7 @@
 - **Python** 3.12+
 - **FastAPI** 0.115.0 — 异步 Web 框架
 - **SQLAlchemy** 2.0.32 — 异步 ORM
-- **PostgreSQL** 16 — 数据库
+- **MySQL** 9.0 — 数据库
 - **Alembic** 1.13.0 — 数据库迁移
 - **JWT** (python-jose) — 认证授权
 - **openpyxl** — Excel 导出
@@ -41,10 +41,10 @@ cp .env.example .env
 # 编辑 .env 文件，填写数据库连接、微信 AppID 等
 ```
 
-### 4. 启动 PostgreSQL（使用 Docker）
+### 4. 启动 MySQL（使用 Docker）
 
 ```bash
-docker-compose up -d postgres
+docker-compose up -d mysql
 ```
 
 ### 5. 执行数据库迁移

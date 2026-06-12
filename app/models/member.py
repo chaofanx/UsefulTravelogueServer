@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -30,11 +30,11 @@ class BookMember(Base):
     nickname: Mapped[str] = mapped_column(String(32), nullable=False)
     avatar: Mapped[str | None] = mapped_column(String(512), nullable=True)
     avatar_color: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    is_creator: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    is_creator: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     joined_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        server_default="CURRENT_TIMESTAMP",
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
     # 关系

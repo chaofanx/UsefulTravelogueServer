@@ -24,8 +24,8 @@ class Feedback(Base):
     type: Mapped[str] = mapped_column(String(32), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         server_default="CURRENT_TIMESTAMP",
     )
 

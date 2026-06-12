@@ -1,4 +1,4 @@
-"""Initial schema — create all tables
+"""Initial schema — create all tables (MySQL)
 
 Revision ID: 001
 Revises: None
@@ -8,6 +8,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+
 
 revision: str = "001"
 down_revision: Union[str, None] = None
@@ -24,21 +25,24 @@ def upgrade() -> None:
         sa.Column("nickname", sa.String(64), nullable=True),
         sa.Column("avatar", sa.String(512), nullable=True),
         sa.Column("phone", sa.String(20), nullable=True),
-        sa.Column("vip", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("vip", sa.Boolean(), server_default=sa.text("0"), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column(
             "updated_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("openid"),
+        mysql_engine="InnoDB",
+        mysql_charset="utf8mb4",
+        mysql_collate="utf8mb4_unicode_ci",
     )
     op.create_index("ix_users_openid", "users", ["openid"])
 
@@ -51,21 +55,24 @@ def upgrade() -> None:
         sa.Column("cover", sa.String(512), nullable=True),
         sa.Column("cover_color", sa.String(16), server_default=None, nullable=True),
         sa.Column("date", sa.String(32), nullable=True),
-        sa.Column("vip", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("vip", sa.Boolean(), server_default=sa.text("0"), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column(
             "updated_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["creator_id"], ["users.id"]),
+        mysql_engine="InnoDB",
+        mysql_charset="utf8mb4",
+        mysql_collate="utf8mb4_unicode_ci",
     )
     op.create_index("ix_books_creator_id", "books", ["creator_id"])
 
@@ -78,16 +85,19 @@ def upgrade() -> None:
         sa.Column("nickname", sa.String(32), nullable=False),
         sa.Column("avatar", sa.String(512), nullable=True),
         sa.Column("avatar_color", sa.String(16), nullable=True),
-        sa.Column("is_creator", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("is_creator", sa.Boolean(), server_default=sa.text("0"), nullable=False),
         sa.Column(
             "joined_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["book_id"], ["books.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
+        mysql_engine="InnoDB",
+        mysql_charset="utf8mb4",
+        mysql_collate="utf8mb4_unicode_ci",
     )
     op.create_index("ix_book_members_book_id", "book_members", ["book_id"])
 
@@ -106,18 +116,21 @@ def upgrade() -> None:
         sa.Column("remark", sa.String(200), nullable=True),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column(
             "updated_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["book_id"], ["books.id"], ondelete="CASCADE"),
+        mysql_engine="InnoDB",
+        mysql_charset="utf8mb4",
+        mysql_collate="utf8mb4_unicode_ci",
     )
     op.create_index("ix_bills_book_id", "bills", ["book_id"])
     op.create_index("ix_bills_date", "bills", ["date"])
@@ -139,24 +152,48 @@ def upgrade() -> None:
         sa.Column("contributor_id", sa.BigInteger(), nullable=True),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column(
             "updated_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["book_id"], ["books.id"], ondelete="CASCADE"),
+        mysql_engine="InnoDB",
+        mysql_charset="utf8mb4",
+        mysql_collate="utf8mb4_unicode_ci",
     )
     op.create_index("ix_schedules_book_id", "schedules", ["book_id"])
     op.create_index("ix_schedules_date", "schedules", ["date"])
 
+    # --- feedbacks ---
+    op.create_table(
+        "feedbacks",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("user_id", sa.BigInteger(), nullable=False),
+        sa.Column("type", sa.String(32), nullable=False),
+        sa.Column("content", sa.Text, nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
+            nullable=False,
+        ),
+        sa.PrimaryKeyConstraint("id"),
+        mysql_engine="InnoDB",
+        mysql_charset="utf8mb4",
+        mysql_collate="utf8mb4_unicode_ci",
+    )
+    op.create_index("ix_feedbacks_user_id", "feedbacks", ["user_id"])
+
 
 def downgrade() -> None:
+    op.drop_table("feedbacks")
     op.drop_table("schedules")
     op.drop_table("bills")
     op.drop_table("book_members")
