@@ -23,5 +23,5 @@ async def book_statistics(
     db: AsyncSession = Depends(get_db),
 ):
     """获取支出统计 — 统计页 onLoad 调用。"""
-    data = await get_statistics(db, book_id)
+    data = await get_statistics(db, book_id, current_user_id=current_user.id)
     return {"code": 0, "message": "success", "data": data}

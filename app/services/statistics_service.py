@@ -10,15 +10,20 @@ from app.models.member import BookMember
 from app.utils.constants import get_color_for_category, get_icon_for_category
 
 
-async def get_statistics(db: AsyncSession, book_id: int) -> dict:
+async def get_statistics(
+    db: AsyncSession,
+    book_id: int,
+    current_user_id: int | None = None,
+) -> dict:
     """获取账本的支出统计。
 
     Args:
         db: 数据库会话。
         book_id: 账本 ID。
+        current_user_id: 当前登录用户的 member ID，用于返回个人统计。
 
     Returns:
-        包含 total_amount、categories、member_stats 的字典。
+        包含 total_amount、categories、member_stats、current_user_stats 的字典。
     """
     # 查询所有账单
     result = await db.execute(
@@ -65,14 +70,26 @@ async def get_statistics(db: AsyncSession, book_id: int) -> dict:
     for bill in bills:
         member_paid[bill.payer] += float(bill.amount)
 
-    # 按成员统计：应付金额（均分）
-    per_member_should_pay = total_amount / member_count if member_count > 0 else 0.0
+    # 按成员统计：应付金额（按每笔账单的参与人计算）
+    member_nicknames = {m.nickname for m in members}
+    member_should_pay: dict[str, float] = defaultdict(float)
+    for bill in bills:
+        if bill.split_participants and len(bill.split_participants) > 0:
+            participants = [
+                n for n in bill.split_participants if n in member_nicknames
+            ]
+        else:
+            participants = list(member_nicknames)
+        if participants:
+            share = float(bill.amount) / len(participants)
+            for p in participants:
+                member_should_pay[p] += share
 
     member_stats = []
     for m in members:
         member_id = m.user_id or m.id
         paid = round(member_paid.get(m.nickname, 0.0), 2)
-        should_pay = round(per_member_should_pay, 2)
+        should_pay = round(member_should_pay.get(m.nickname, 0.0), 2)
         member_stats.append({
             "member_id": member_id,
             "nickname": m.nickname,
@@ -80,8 +97,23 @@ async def get_statistics(db: AsyncSession, book_id: int) -> dict:
             "should_pay": should_pay,
         })
 
+    # 当前用户统计
+    current_user_stats = None
+    if current_user_id is not None:
+        for ms in member_stats:
+            if ms["member_id"] == current_user_id:
+                current_user_stats = {
+                    "member_id": ms["member_id"],
+                    "nickname": ms["nickname"],
+                    "paid": ms["paid"],
+                    "should_pay": ms["should_pay"],
+                    "net": round(ms["paid"] - ms["should_pay"], 2),
+                }
+                break
+
     return {
         "total_amount": round(total_amount, 2),
         "categories": categories,
         "member_stats": member_stats,
+        "current_user_stats": current_user_stats,
     }

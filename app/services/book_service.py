@@ -182,12 +182,47 @@ async def delete_book(db: AsyncSession, book_id: int) -> None:
     await db.flush()
 
 
+async def update_book_aliases(
+    db: AsyncSession,
+    book_id: int,
+    member_aliases: dict,
+) -> dict:
+    """更新账本的成员别名。
+
+    Args:
+        db: 数据库会话。
+        book_id: 账本 ID。
+        member_aliases: 别名映射 {原名: 别名}。
+
+    Returns:
+        更新后的账本详情字典。
+    """
+    result = await db.execute(
+        select(Book)
+        .where(Book.id == book_id)
+        .options(
+            selectinload(Book.members).selectinload(BookMember.user),
+            selectinload(Book.creator),
+        )
+    )
+    book = result.unique().scalar_one_or_none()
+    if book is None:
+        raise LookupError("账本不存在")
+
+    # 过滤掉空别名的条目
+    cleaned = {k: v for k, v in member_aliases.items() if v}
+    book.member_aliases = cleaned if cleaned else None
+    await db.flush()
+    return _format_book_item(book)
+
+
 def _format_book_item(book: Book) -> dict:
     """将 Book ORM 对象格式化为前端需要的字典。"""
     members = []
     for m in book.members:
         member_dict = {
             "id": m.id,
+            "user_id": m.user_id,
             "nickname": m.nickname,
             "avatar": m.avatar or "",
             "avatar_color": m.avatar_color or "",
@@ -203,6 +238,7 @@ def _format_book_item(book: Book) -> dict:
         "vip": book.vip,
         "member_count": len(members),
         "members": members,
+        "member_aliases": book.member_aliases,
         "created_at": book.created_at,
         "updated_at": book.updated_at,
     }

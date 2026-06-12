@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, Numeric, String, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, JSON, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -32,6 +32,12 @@ class Bill(Base):
     time: Mapped[str | None] = mapped_column(String(8), nullable=True)
     date: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     remark: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    split_participants: Mapped[list | None] = mapped_column(
+        JSON(), nullable=True, default=None
+    )
+    member_aliases: Mapped[dict | None] = mapped_column(
+        JSON(), nullable=True, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),

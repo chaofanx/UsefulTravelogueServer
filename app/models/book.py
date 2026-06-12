@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, JSON, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -29,6 +29,9 @@ class Book(Base):
     )
     date: Mapped[str | None] = mapped_column(String(32), nullable=True)
     vip: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    member_aliases: Mapped[dict | None] = mapped_column(
+        JSON(), nullable=True, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),

@@ -55,6 +55,8 @@ async def add_bill(
         date=body.date,
         time=body.time,
         payer_id=current_user.id,
+        split_participants=body.split_participants,
+        member_aliases=body.member_aliases,
     )
     return {"code": 0, "message": "success", "data": data}
 
@@ -83,6 +85,8 @@ async def edit_bill(
             remark=body.remark,
             date=body.date,
             time=body.time,
+            split_participants=body.split_participants,
+            member_aliases=body.member_aliases,
         )
         return {"code": 0, "message": "success", "data": data}
     except LookupError:

@@ -56,13 +56,26 @@ async def get_team_settlement(db: AsyncSession, book_id: int) -> dict:
     }
 
 
+def _get_participants_for_bill(bill: Bill, member_nicknames: list[str]) -> list[str]:
+    """返回该账单的实际分账参与人列表。
+
+    如果账单有明确的 split_participants，使用它们（与现有成员取交集）；
+    否则回退为全员参与（向后兼容）。
+    """
+    if bill.split_participants and len(bill.split_participants) > 0:
+        # ORM JSON() 自动反序列化，bill.split_participants 已是 Python list
+        return [n for n in bill.split_participants if n in member_nicknames]
+    return member_nicknames
+
+
 async def _smart_settlement(db: AsyncSession, book_id: int) -> dict:
     """智能简化分账：自动合并循环债务，最小化转账链路。
 
     算法：
-    1. 计算每个成员的净余额（已付 - 应付）
-    2. 收款方（net > 0）和付款方（net < 0）分别排序
-    3. 贪心匹配大额转账
+    1. 按每笔账单的参与人计算每人已付和应付
+    2. 计算每个成员的净余额（已付 - 应付）
+    3. 收款方（net > 0）和付款方（net < 0）分别排序
+    4. 贪心匹配大额转账
     """
     bills, members = await _load_bills_and_members(db, book_id)
     member_count = len(members)
@@ -79,21 +92,28 @@ async def _smart_settlement(db: AsyncSession, book_id: int) -> dict:
             "avatar_color": m.avatar_color or "",
         }
 
-    # 计算每人已付金额
+    member_nicknames = list(member_map.keys())
+
+    # 按每笔账单的参与人计算已付和应付
     paid_map: dict[str, float] = defaultdict(float)
+    owe_map: dict[str, float] = defaultdict(float)
     total_amount = 0.0
+
     for b in bills:
         paid_map[b.payer] += float(b.amount)
         total_amount += float(b.amount)
-
-    # 人均应付
-    per_person = total_amount / member_count
+        participants = _get_participants_for_bill(b, member_nicknames)
+        if participants:
+            share = float(b.amount) / len(participants)
+            for p in participants:
+                owe_map[p] += share
 
     # 计算净余额（正数=应收，负数=应付）
     net_balances = []
     for m in members:
         paid = paid_map.get(m.nickname, 0.0)
-        net = paid - per_person
+        owed = owe_map.get(m.nickname, 0.0)
+        net = paid - owed
         if abs(net) > 0.01:  # 忽略极小金额
             net_balances.append({
                 "member": member_map[m.nickname],
@@ -141,7 +161,7 @@ async def _smart_settlement(db: AsyncSession, book_id: int) -> dict:
 
 
 async def _traditional_settlement(db: AsyncSession, book_id: int) -> dict:
-    """传统逐人分账：每笔账单按人数均分。"""
+    """传统逐人分账：每笔账单按参与人数均分。"""
     bills, members = await _load_bills_and_members(db, book_id)
     member_count = len(members)
     if member_count == 0:
@@ -157,15 +177,20 @@ async def _traditional_settlement(db: AsyncSession, book_id: int) -> dict:
             "avatar_color": m.avatar_color or "",
         }
 
-    # 对每笔账单，计算每位非付款人需向付款人转账的金额
+    member_nicknames = list(member_map.keys())
+
+    # 对每笔账单，按参与人分摊，非付款人需向付款人转账
     transfer_map: dict[tuple[str, str], float] = defaultdict(float)  # (from, to) -> amount
 
     for bill in bills:
-        share_per_person = float(bill.amount) / member_count
+        participants = _get_participants_for_bill(bill, member_nicknames)
+        if not participants:
+            continue
+        share_per_person = float(bill.amount) / len(participants)
         payer = bill.payer
-        for m in members:
-            if m.nickname != payer:
-                key = (m.nickname, payer)
+        for name in participants:
+            if name != payer:
+                key = (name, payer)
                 transfer_map[key] += share_per_person
 
     # 合并相同方向的转账
@@ -181,7 +206,7 @@ async def _traditional_settlement(db: AsyncSession, book_id: int) -> dict:
 
     return {
         "mode": "traditional",
-        "description": "每笔账单按人数均分",
+        "description": "每笔账单按参与人数均分",
         "settlements": settlements,
     }
 

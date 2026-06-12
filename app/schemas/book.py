@@ -27,6 +27,7 @@ class BookDetail(BaseModel):
     vip: bool = False
     member_count: int = 0
     members: list[MemberInfo] = []
+    member_aliases: dict[str, str] | None = None
     created_at: datetime
     updated_at: datetime | None = None
 
@@ -44,6 +45,7 @@ class BookListItem(BaseModel):
     vip: bool = False
     member_count: int = 0
     members: list[MemberInfo] = []
+    member_aliases: dict[str, str] | None = None
     created_at: datetime
     updated_at: datetime | None = None
 
@@ -65,6 +67,14 @@ class UpdateBookRequest(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=32)
     cover: str | None = Field(None, max_length=512)
     cover_color: str | None = Field(None, max_length=16)
+
+
+class UpdateBookAliasesRequest(BaseModel):
+    """更新成员别名请求体。"""
+
+    member_aliases: dict[str, str] = Field(
+        ..., description="成员别名映射 {原名: 别名}"
+    )
 
 
 class BookListData(BaseModel):

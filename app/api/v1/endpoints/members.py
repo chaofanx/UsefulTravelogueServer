@@ -7,7 +7,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.member import AddMemberRequest
-from app.services.member_service import add_member, remove_member
+from app.services.member_service import add_member, join_book, remove_member
 
 router = APIRouter()
 
@@ -32,6 +32,33 @@ async def add_book_member(
             nickname=body.nickname,
             user_id=body.user_id,
         )
+        return {"code": 0, "message": "success", "data": data}
+    except LookupError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": 404, "message": "账本不存在"},
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": 400, "message": str(e)},
+        )
+
+
+@router.post(
+    "/books/{book_id}/join",
+    response_model=None,
+    summary="通过邀请加入账本",
+    description="当前用户通过邀请链接加入账本，自动使用个人资料中的昵称和头像。",
+)
+async def join_book_endpoint(
+    book_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """加入账本 — 被邀请用户点击链接后加入。"""
+    try:
+        data = await join_book(db, book_id=book_id, user=current_user)
         return {"code": 0, "message": "success", "data": data}
     except LookupError:
         raise HTTPException(

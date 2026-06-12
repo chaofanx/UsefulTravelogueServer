@@ -6,13 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
-from app.schemas.book import CreateBookRequest, UpdateBookRequest
+from app.schemas.book import CreateBookRequest, UpdateBookAliasesRequest, UpdateBookRequest
 from app.services.book_service import (
     create_book,
     delete_book,
     get_book_detail,
     get_book_list,
     update_book,
+    update_book_aliases,
 )
 
 router = APIRouter()
@@ -99,6 +100,29 @@ async def update_book_endpoint(
             cover=body.cover,
             cover_color=body.cover_color,
         )
+        return {"code": 0, "message": "success", "data": data}
+    except LookupError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": 404, "message": "账本不存在"},
+        )
+
+
+@router.put(
+    "/books/{book_id}/aliases",
+    response_model=None,
+    summary="更新成员别名",
+    description="更新账本中成员的别名映射。",
+)
+async def update_aliases(
+    book_id: int,
+    body: UpdateBookAliasesRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """更新成员别名 — 账本设置-成员管理处修改别名时调用。"""
+    try:
+        data = await update_book_aliases(db, book_id, body.member_aliases)
         return {"code": 0, "message": "success", "data": data}
     except LookupError:
         raise HTTPException(

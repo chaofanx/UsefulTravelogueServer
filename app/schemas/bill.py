@@ -17,6 +17,8 @@ class BillItem(BaseModel):
     date: str | None = ""
     remark: str | None = ""
     created_at: datetime
+    split_participants: list[str] | None = None
+    member_aliases: dict[str, str] | None = None
 
     model_config = {"from_attributes": True}
 
@@ -47,6 +49,12 @@ class CreateBillRequest(BaseModel):
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16, description="日期，默认当天")
     time: str | None = Field(None, max_length=8, description="时间，默认当前时分")
+    split_participants: list[str] | None = Field(
+        None, description="分账参与人名称列表；null/空 = 全员参与"
+    )
+    member_aliases: dict[str, str] | None = Field(
+        None, description="成员别名映射 {原名: 别名}"
+    )
 
 
 class UpdateBillRequest(BaseModel):
@@ -58,3 +66,9 @@ class UpdateBillRequest(BaseModel):
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16)
     time: str | None = Field(None, max_length=8)
+    split_participants: list[str] | None = Field(
+        None, description="分账参与人名称列表"
+    )
+    member_aliases: dict[str, str] | None = Field(
+        None, description="成员别名映射"
+    )

@@ -74,6 +74,8 @@ async def get_bills(
             "time": bill.time or "",
             "remark": bill.remark or "",
             "created_at": bill.created_at,
+            "split_participants": bill.split_participants,
+            "member_aliases": bill.member_aliases,
         }
         groups_dict[date_key]["bills"].append(bill_item)
         groups_dict[date_key]["total_out"] += float(bill.amount)
@@ -104,6 +106,8 @@ async def create_bill(
     date: str | None = None,
     time: str | None = None,
     payer_id: int | None = None,
+    split_participants: list | None = None,
+    member_aliases: dict | None = None,
 ) -> dict:
     """添加一条账单。
 
@@ -131,6 +135,8 @@ async def create_bill(
         time=time or now_time_str(),
         date=date or today_str(),
         remark=remark or "",
+        split_participants=split_participants,
+        member_aliases=member_aliases,
     )
     db.add(bill)
     await db.flush()
@@ -147,6 +153,8 @@ async def update_bill(
     remark: str | None = None,
     date: str | None = None,
     time: str | None = None,
+    split_participants: list | None = None,
+    member_aliases: dict | None = None,
 ) -> dict:
     """更新账单。
 
@@ -184,6 +192,10 @@ async def update_bill(
         bill.date = date
     if time is not None:
         bill.time = time
+    if split_participants is not None:
+        bill.split_participants = split_participants
+    if member_aliases is not None:
+        bill.member_aliases = member_aliases
 
     await db.flush()
     return _format_bill_item(bill)
@@ -220,4 +232,6 @@ def _format_bill_item(bill: Bill) -> dict:
         "date": bill.date,
         "remark": bill.remark or "",
         "created_at": bill.created_at,
+        "split_participants": bill.split_participants,
+        "member_aliases": bill.member_aliases,
     }

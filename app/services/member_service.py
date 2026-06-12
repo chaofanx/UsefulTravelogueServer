@@ -3,6 +3,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.bill import Bill
 from app.models.book import Book
 from app.models.member import BookMember
 from app.models.user import User
@@ -81,6 +82,66 @@ async def add_member(
     }
 
 
+async def join_book(db: AsyncSession, book_id: int, user: User) -> dict:
+    """当前用户通过邀请加入账本。
+
+    自动使用用户个人资料中的昵称和头像。
+    已加入的用户不可重复加入（按 user_id 去重）。
+
+    Args:
+        db: 数据库会话。
+        book_id: 账本 ID。
+        user: 当前登录用户。
+
+    Returns:
+        成员信息字典。
+
+    Raises:
+        LookupError: 账本不存在。
+        ValueError: 用户已是账本成员。
+    """
+    # 检查账本存在
+    book_result = await db.execute(select(Book).where(Book.id == book_id))
+    book = book_result.scalar_one_or_none()
+    if book is None:
+        raise LookupError("账本不存在")
+
+    # 检查用户是否已是成员（按 user_id 去重）
+    if user.id:
+        exist_result = await db.execute(
+            select(BookMember).where(
+                BookMember.book_id == book_id,
+                BookMember.user_id == user.id,
+            )
+        )
+        if exist_result.scalar_one_or_none():
+            raise ValueError("你已是该账本的成员")
+
+    # 计算 avatar_color
+    count_result = await db.execute(
+        select(func.count(BookMember.id)).where(BookMember.book_id == book_id)
+    )
+    member_count = count_result.scalar() or 0
+
+    member = BookMember(
+        book_id=book_id,
+        user_id=user.id,
+        nickname=user.nickname or "旅行者",
+        avatar=user.avatar or "",
+        avatar_color=get_avatar_color(member_count),
+        is_creator=False,
+    )
+    db.add(member)
+    await db.flush()
+
+    return {
+        "id": member.id,
+        "nickname": member.nickname,
+        "avatar": member.avatar or "",
+        "avatar_color": member.avatar_color or "",
+    }
+
+
 async def remove_member(db: AsyncSession, book_id: int, member_id: int) -> None:
     """从账本移除成员。
 
@@ -108,5 +169,30 @@ async def remove_member(db: AsyncSession, book_id: int, member_id: int) -> None:
     if member.is_creator:
         raise ValueError("不可移除账本创建者")
 
+    removed_nickname = member.nickname
+
     await db.delete(member)
+    await db.flush()
+
+    # 从所有账单的 split_participants 中移除该成员，自动重新分账
+    bill_result = await db.execute(
+        select(Bill).where(Bill.book_id == book_id)
+    )
+    bills = list(bill_result.scalars().all())
+    for bill in bills:
+        if bill.split_participants and removed_nickname in bill.split_participants:
+            bill.split_participants = [
+                n for n in bill.split_participants if n != removed_nickname
+            ]
+            if not bill.split_participants:
+                bill.split_participants = None
+
+    # 从账本的 member_aliases 中移除该成员
+    book_result = await db.execute(select(Book).where(Book.id == book_id))
+    book = book_result.scalar_one_or_none()
+    if book and book.member_aliases and removed_nickname in book.member_aliases:
+        aliases = dict(book.member_aliases)
+        del aliases[removed_nickname]
+        book.member_aliases = aliases if aliases else None
+
     await db.flush()
