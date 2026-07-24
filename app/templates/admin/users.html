@@ -1,6 +1,19 @@
 {% extends "admin/base.html" %}
+{% from "admin/_macros.html" import sortable_th %}
 
 {% block content %}
+<form method="get" action="/admin/users" class="row g-2 mb-3">
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="hidden" name="order" value="{{ order }}">
+  <div class="col-auto">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="搜索昵称 / openid / 手机号 / ID">
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-outline-success">搜索</button>
+    {% if q %}<a href="/admin/users" class="btn btn-outline-secondary">清除</a>{% endif %}
+  </div>
+</form>
+
 <div class="card shadow-sm">
   <div class="card-header bg-white">
     <h5 class="mb-0">用户管理 <span class="badge bg-secondary">{{ users|length }}</span></h5>
@@ -9,13 +22,13 @@
     <table class="table table-hover align-middle mb-0">
       <thead class="table-light">
         <tr>
-          <th>ID</th>
+          {{ sortable_th('ID', 'id', sort, order, q) }}
           <th>昵称</th>
           <th>openid</th>
           <th>用户类型</th>
-          <th>创建账本</th>
-          <th>参与账本</th>
-          <th>注册时间</th>
+          {{ sortable_th('创建账本', 'created_book_count', sort, order, q) }}
+          {{ sortable_th('参与账本', 'joined_book_count', sort, order, q) }}
+          {{ sortable_th('注册时间', 'created_at', sort, order, q) }}
           <th class="text-end">操作</th>
         </tr>
       </thead>

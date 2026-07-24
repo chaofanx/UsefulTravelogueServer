@@ -5,6 +5,7 @@
 
 import secrets
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -15,11 +16,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.services.admin_service import (
+    clear_user_resource,
+    delete_book_resource,
+    delete_member_resource,
     delete_user,
+    get_bill_detail,
+    list_bills,
+    list_book_resources,
     list_feedbacks,
+    list_member_resources,
+    list_user_resources,
     list_users,
     set_user_vip,
+    update_book_resource,
+    update_member_resource,
+    update_user_resource,
 )
+from app.services.bill_service import delete_bill
 from app.services.system_service import (
     get_about_info,
     get_other_emojis,
@@ -31,6 +44,7 @@ from app.services.system_service import (
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.filters["urlencode"] = lambda s: quote(str(s), safe="")
 security = HTTPBasic()
 
 router = APIRouter()
@@ -64,14 +78,24 @@ async def admin_index(_: str = Depends(verify_admin)):
 @router.get("/users", include_in_schema=False)
 async def admin_users(
     request: Request,
+    q: str = "",
+    sort: str = "id",
+    order: str = "asc",
     _: str = Depends(verify_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    users = await list_users(db)
+    users = await list_users(db, keyword=q, sort=sort, order=order)
     return templates.TemplateResponse(
         request,
         "admin/users.html",
-        {"active": "users", "users": users, "message": request.query_params.get("msg")},
+        {
+            "active": "users",
+            "users": users,
+            "q": q.strip(),
+            "sort": sort,
+            "order": order,
+            "message": request.query_params.get("msg"),
+        },
     )
 
 
@@ -100,6 +124,195 @@ async def admin_delete_user(
     except LookupError:
         raise HTTPException(status_code=404, detail="用户不存在")
     return RedirectResponse(url="/admin/users?msg=用户已删除", status_code=302)
+
+
+# ---- 账单管理 ----
+
+
+@router.get("/bills", include_in_schema=False)
+async def admin_bills(
+    request: Request,
+    q: str = "",
+    sort: str = "id",
+    order: str = "asc",
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    bills = await list_bills(db, keyword=q, sort=sort, order=order)
+    return templates.TemplateResponse(
+        request,
+        "admin/bills.html",
+        {
+            "active": "bills",
+            "bills": bills,
+            "q": q.strip(),
+            "sort": sort,
+            "order": order,
+            "message": request.query_params.get("msg"),
+        },
+    )
+
+
+@router.get("/bills/{bill_id}", include_in_schema=False)
+async def admin_bill_detail(
+    request: Request,
+    bill_id: int,
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        bill = await get_bill_detail(db, bill_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="账单不存在")
+    return templates.TemplateResponse(
+        request,
+        "admin/bill_detail.html",
+        {"active": "bills", "bill": bill},
+    )
+
+
+@router.post("/bills/{bill_id}/delete", include_in_schema=False)
+async def admin_delete_bill(
+    bill_id: int,
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await delete_bill(db, bill_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="账单不存在")
+    return RedirectResponse(url="/admin/bills?msg=账单已删除", status_code=302)
+
+
+# ---- 资源管理 ----
+
+
+@router.get("/resources", include_in_schema=False)
+async def admin_resources(
+    request: Request,
+    type: str = "users",
+    q: str = "",
+    sort: str = "id",
+    order: str = "asc",
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    if type not in ("users", "books", "members"):
+        type = "users"
+    if type == "books":
+        rows = await list_book_resources(db, keyword=q, sort=sort, order=order)
+    elif type == "members":
+        rows = await list_member_resources(db, keyword=q, sort=sort, order=order)
+    else:
+        rows = await list_user_resources(db, keyword=q, sort=sort, order=order)
+    return templates.TemplateResponse(
+        request,
+        "admin/resources.html",
+        {
+            "active": "resources",
+            "type": type,
+            "rows": rows,
+            "q": q.strip(),
+            "sort": sort,
+            "order": order,
+            "message": request.query_params.get("msg"),
+        },
+    )
+
+
+@router.post("/resources/users/{user_id}/edit", include_in_schema=False)
+async def admin_edit_user_resource(
+    user_id: int,
+    nickname: str = Form(""),
+    avatar: str = Form(""),
+    phone: str = Form(""),
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await update_user_resource(db, user_id, nickname, avatar, phone)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    return RedirectResponse(url="/admin/resources?type=users&msg=用户资料已更新", status_code=302)
+
+
+@router.post("/resources/users/{user_id}/clear", include_in_schema=False)
+async def admin_clear_user_resource(
+    user_id: int,
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await clear_user_resource(db, user_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    return RedirectResponse(url="/admin/resources?type=users&msg=用户资料已清空", status_code=302)
+
+
+@router.post("/resources/books/{book_id}/edit", include_in_schema=False)
+async def admin_edit_book_resource(
+    book_id: int,
+    title: str = Form(""),
+    cover: str = Form(""),
+    cover_color: str = Form(""),
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await update_book_resource(db, book_id, title, cover, cover_color)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="账本不存在")
+    except ValueError as e:
+        return RedirectResponse(url=f"/admin/resources?type=books&msg={e}", status_code=302)
+    return RedirectResponse(url="/admin/resources?type=books&msg=账本已更新", status_code=302)
+
+
+@router.post("/resources/books/{book_id}/delete", include_in_schema=False)
+async def admin_delete_book_resource(
+    book_id: int,
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await delete_book_resource(db, book_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="账本不存在")
+    return RedirectResponse(
+        url="/admin/resources?type=books&msg=账本及其账单、行程、成员已删除", status_code=302
+    )
+
+
+@router.post("/resources/members/{member_id}/edit", include_in_schema=False)
+async def admin_edit_member_resource(
+    member_id: int,
+    nickname: str = Form(""),
+    avatar: str = Form(""),
+    avatar_color: str = Form(""),
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await update_member_resource(db, member_id, nickname, avatar, avatar_color)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="成员不存在")
+    except ValueError as e:
+        return RedirectResponse(url=f"/admin/resources?type=members&msg={e}", status_code=302)
+    return RedirectResponse(url="/admin/resources?type=members&msg=成员名片已更新", status_code=302)
+
+
+@router.post("/resources/members/{member_id}/delete", include_in_schema=False)
+async def admin_delete_member_resource(
+    member_id: int,
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await delete_member_resource(db, member_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="成员不存在")
+    except ValueError as e:
+        return RedirectResponse(url=f"/admin/resources?type=members&msg={e}", status_code=302)
+    return RedirectResponse(url="/admin/resources?type=members&msg=成员已删除", status_code=302)
 
 
 # ---- 反馈列表 ----
