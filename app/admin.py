@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.services import cover_service
 from app.services.admin_service import (
     clear_user_resource,
     delete_book_resource,
@@ -27,6 +28,7 @@ from app.services.admin_service import (
     list_member_resources,
     list_user_resources,
     list_users,
+    reset_book_cover,
     set_user_vip,
     update_book_resource,
     update_member_resource,
@@ -265,6 +267,27 @@ async def admin_edit_book_resource(
     except ValueError as e:
         return RedirectResponse(url=f"/admin/resources?type=books&msg={e}", status_code=302)
     return RedirectResponse(url="/admin/resources?type=books&msg=账本已更新", status_code=302)
+
+
+@router.post("/resources/books/{book_id}/reset-cover", include_in_schema=False)
+async def admin_reset_book_cover(
+    book_id: int,
+    request: Request,
+    _: str = Depends(verify_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """将账本封面重置为 uapis.cn 随机风景图。"""
+    rel_cover = await cover_service.fetch_random_landscape_cover()
+    if not rel_cover:
+        return RedirectResponse(
+            url="/admin/resources?type=books&msg=获取随机封面失败，请稍后重试",
+            status_code=302,
+        )
+    try:
+        await reset_book_cover(db, book_id, cover_service.absolutize_url(request, rel_cover))
+    except LookupError:
+        raise HTTPException(status_code=404, detail="账本不存在")
+    return RedirectResponse(url="/admin/resources?type=books&msg=封面已重置", status_code=302)
 
 
 @router.post("/resources/books/{book_id}/delete", include_in_schema=False)

@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.admin import router as admin_router
 from app.api.v1.router import router as v1_router
@@ -111,6 +112,9 @@ async def global_exception_handler(request: Request, exc: Exception):
 # ---- 注册路由 ----
 app.include_router(v1_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/admin", include_in_schema=False)
+
+# ---- 静态文件（用户上传的图片）----
+app.mount("/uploads", StaticFiles(directory=settings.upload_path), name="uploads")
 
 
 @app.get("/", include_in_schema=False)

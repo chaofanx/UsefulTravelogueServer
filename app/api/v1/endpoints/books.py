@@ -1,12 +1,13 @@
 """账本模块接口。"""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.book import CreateBookRequest, UpdateBookAliasesRequest, UpdateBookRequest
+from app.services import cover_service
 from app.services.book_service import (
     create_book,
     delete_book,
@@ -42,16 +43,25 @@ async def list_books(
 )
 async def create_book_endpoint(
     body: CreateBookRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """创建账本 — 首页新建账本浮层点击「完成」。"""
+    """创建账本 — 首页新建账本浮层点击「完成」。
+
+    未上传封面时默认使用 uapis.cn 随机风景图（失败则降级为无封面）。
+    """
+    cover = body.cover
+    if not cover:
+        rel_cover = await cover_service.fetch_random_landscape_cover()
+        if rel_cover:
+            cover = cover_service.absolutize_url(request, rel_cover)
     try:
         data = await create_book(
             db,
             user=current_user,
             title=body.title,
-            cover=body.cover,
+            cover=cover,
             cover_color=body.cover_color,
             date=body.date,
         )

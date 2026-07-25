@@ -389,6 +389,19 @@ async def update_book_resource(
     await db.flush()
 
 
+async def reset_book_cover(db: AsyncSession, book_id: int, cover_url: str) -> None:
+    """重置账本封面为指定的随机封面 URL。
+
+    Raises:
+        LookupError: 账本不存在时抛出。
+    """
+    book = await db.get(Book, book_id)
+    if book is None:
+        raise LookupError("账本不存在")
+    book.cover = cover_url
+    await db.flush()
+
+
 async def delete_book_resource(db: AsyncSession, book_id: int) -> None:
     """删除账本（ORM 级联删除其账单、行程、成员）。
 

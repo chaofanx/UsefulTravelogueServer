@@ -32,9 +32,12 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: mysql+asyncmy://travelogue:travelogue123@mysql:3306/travelogue_db
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       mysql:
         condition: service_healthy
 
 volumes:
   mysql_data:
+  uploads_data:

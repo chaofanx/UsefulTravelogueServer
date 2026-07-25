@@ -985,6 +985,18 @@ wheels = [
 ]
 
 [[package]]
+name = "uapi-sdk-python"
+version = "0.1.18"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/af/9b/cbdab31fe5639c834290a4430bb8716754f445478e90bc382a500803a78a/uapi_sdk_python-0.1.18.tar.gz", hash = "sha256:5f452503c952c64f337a1023322d7e4dc3a3bc082f225db1d97f3dbc3416ec3d", size = 51493, upload-time = "2026-06-29T09:06:54.668Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e3/0d/694079f0e1daddcf51114ff7903f0f7bc35767d6bbd5c96199854e6ac0d4/uapi_sdk_python-0.1.18-py3-none-any.whl", hash = "sha256:885986aad6f4ec34f836b250e24accf039883bc99c2e8ebda8e947b91c799e52", size = 48917, upload-time = "2026-06-29T09:06:53.489Z" },
+]
+
+[[package]]
 name = "usefultravelogueserver"
 version = "1.0.0"
 source = { virtual = "." }
@@ -1004,6 +1016,7 @@ dependencies = [
     { name = "python-jose", extra = ["cryptography"] },
     { name = "python-multipart" },
     { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "uapi-sdk-python" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -1036,6 +1049,7 @@ requires-dist = [
     { name = "python-jose", extras = ["cryptography"], specifier = "==3.5.0" },
     { name = "python-multipart", specifier = "==0.0.32" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.0.50" },
+    { name = "uapi-sdk-python", specifier = ">=0.1.18" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.49.0" },
 ]
 provides-extras = ["dev"]

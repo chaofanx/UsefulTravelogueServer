@@ -142,6 +142,10 @@
           <td class="small text-muted">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
           <td class="text-end text-nowrap">
             <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editBook{{ r.id }}">编辑</button>
+            <form method="post" action="/admin/resources/books/{{ r.id }}/reset-cover" class="d-inline"
+                  onsubmit="return confirm('确定将账本「{{ r.title }}」的封面重置为随机风景图吗？');">
+              <button type="submit" class="btn btn-sm btn-outline-success">重置封面</button>
+            </form>
             <form method="post" action="/admin/resources/books/{{ r.id }}/delete" class="d-inline"
                   onsubmit="return confirm('确定删除账本「{{ r.title }}」吗？\n账本下的所有账单、行程、成员将一并删除！');">
               <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>

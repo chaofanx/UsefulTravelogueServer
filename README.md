@@ -126,6 +126,7 @@ docker-compose up -d
 | 分账 | `GET /books/:id/settlements` | 分账方案 |
 | 分账 | `GET /books/:id/settlements/team` | 团队总方案 |
 | 导出 | `GET /books/:id/export` | 导出 Excel |
+| 上传 | `POST /upload` | 上传图片（头像/封面），返回 `/uploads/...` 相对路径，由 StaticFiles 提供访问 |
 
 ## 开发说明
 

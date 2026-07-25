@@ -50,6 +50,21 @@ async def db_session(engine) -> AsyncGenerator[AsyncSession, None]:
             await session.rollback()
 
 
+@pytest.fixture(autouse=True)
+def _stub_random_cover(monkeypatch):
+    """默认桩掉随机封面的外网请求，保持测试离线。
+
+    需要验证随机封面行为的测试可自行再 monkeypatch 覆盖。
+    """
+
+    async def _fake_fetch() -> str:
+        return ""
+
+    monkeypatch.setattr(
+        "app.services.cover_service.fetch_random_landscape_cover", _fake_fetch
+    )
+
+
 @pytest_asyncio.fixture
 async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """创建异步 HTTP 测试客户端，注入测试数据库会话。"""

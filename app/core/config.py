@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 10
 
+    # ---- UApi（uapis.cn）随机图接口 ----
+    UAPI_BASE_URL: str = "https://uapis.cn"
+    UAPI_TOKEN: str = ""  # 为空则跳过随机封面，安全降级
+
+    # ---- 站点对外地址（拼接封面等绝对 URL，为空时回退 request.base_url）----
+    PUBLIC_BASE_URL: str = ""
+
     @property
     def upload_path(self) -> Path:
         p = Path(self.UPLOAD_DIR)
