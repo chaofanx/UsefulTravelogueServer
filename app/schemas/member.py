@@ -10,6 +10,14 @@ class AddMemberRequest(BaseModel):
     nickname: str = Field(..., min_length=1, max_length=32, description="成员名称")
 
 
+class JoinBookRequest(BaseModel):
+    """加入账本请求体（可选）。昵称重名时客户端带上改过的昵称重试。"""
+
+    nickname: str | None = Field(
+        None, min_length=1, max_length=32, description="在本账本内使用的昵称，默认用个人资料昵称"
+    )
+
+
 class MemberResponse(BaseModel):
     """成员响应。"""
 

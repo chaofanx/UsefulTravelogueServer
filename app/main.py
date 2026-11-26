@@ -18,7 +18,12 @@ from app.admin import setup_admin
 from app.api.v1.router import router as v1_router
 from app.core.config import settings
 from app.core.database import engine
-from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
+from app.core.exceptions import (
+    BadRequestError,
+    ForbiddenError,
+    NicknameTakenError,
+    NotFoundError,
+)
 
 
 @asynccontextmanager
@@ -88,6 +93,18 @@ def _business_error_handler(status_code: int):
     return handler
 
 
+async def _nickname_taken_handler(request: Request, exc: NicknameTakenError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "code": 409,
+            "message": str(exc),
+            "data": {"suggested_nickname": exc.suggested},
+        },
+    )
+
+
+app.add_exception_handler(NicknameTakenError, _nickname_taken_handler)
 app.add_exception_handler(NotFoundError, _business_error_handler(404))
 app.add_exception_handler(BadRequestError, _business_error_handler(400))
 app.add_exception_handler(ForbiddenError, _business_error_handler(403))

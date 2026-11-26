@@ -3,7 +3,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.exceptions import BadRequestError, NicknameTakenError, NotFoundError
 from app.models.bill import Bill
 from app.models.book import Book
 from app.models.member import BookMember
@@ -83,11 +83,26 @@ async def add_member(
     }
 
 
-async def join_book(db: AsyncSession, book_id: int, user: User) -> dict:
+def _unique_nickname(base: str, taken: set[str]) -> str:
+    """账本内昵称重名时追加 (2)、(3)… 后缀；总长度不超过 32（BookMember.nickname 的列宽）。"""
+    if base not in taken:
+        return base
+    i = 2
+    while True:
+        suffix = f"({i})"
+        candidate = base[: 32 - len(suffix)] + suffix
+        if candidate not in taken:
+            return candidate
+        i += 1
+
+
+async def join_book(
+    db: AsyncSession, book_id: int, user: User, nickname: str | None = None
+) -> dict:
     """当前用户通过邀请加入账本。
 
-    自动使用用户个人资料中的昵称和头像。
-    已加入的用户不可重复加入（按 user_id 去重）。
+    默认使用用户个人资料中的昵称和头像，nickname 可覆盖（仅作用于本账本）。
+    已加入的用户不可重复加入（按 user_id 去重）。昵称与账本内成员重名时抛 NicknameTakenError。
 
     Args:
         db: 数据库会话。
@@ -118,16 +133,29 @@ async def join_book(db: AsyncSession, book_id: int, user: User) -> dict:
         if exist_result.scalar_one_or_none():
             raise BadRequestError("你已是该账本的成员")
 
-    # 计算 avatar_color
-    count_result = await db.execute(
-        select(func.count(BookMember.id)).where(BookMember.book_id == book_id)
+    # 账本内昵称不能重名（重名成员在界面上无法区分）。不替用户悄悄改名：
+    # 返回 409 + 建议昵称，由客户端让用户确认或自己改后带 nickname 重试。
+    desired = (nickname if nickname is not None else (user.nickname or "旅行者")).strip()
+    if not desired:
+        raise BadRequestError("昵称不能为空")
+    taken = set(
+        (
+            await db.execute(
+                select(BookMember.nickname).where(BookMember.book_id == book_id)
+            )
+        ).scalars().all()
     )
-    member_count = count_result.scalar() or 0
+    if desired in taken:
+        raise NicknameTakenError(
+            f"账本里已有叫「{desired}」的成员，请换一个昵称",
+            suggested=_unique_nickname(desired, taken),
+        )
+    member_count = len(taken)
 
     member = BookMember(
         book_id=book_id,
         user_id=user.id,
-        nickname=user.nickname or "旅行者",
+        nickname=desired,
         avatar=user.avatar or "",
         avatar_color=get_avatar_color(member_count),
         is_creator=False,

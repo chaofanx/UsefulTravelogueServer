@@ -36,7 +36,7 @@ async def generate_excel(db: AsyncSession, book_id: int) -> BytesIO:
     header_fill = PatternFill(start_color="4A90D9", end_color="4A90D9", fill_type="solid")
     header_alignment = Alignment(horizontal="center", vertical="center")
 
-    headers = ["日期", "类型", "金额", "付款人", "参与分账人", "备注"]
+    headers = ["日期", "类型", "金额(人民币)", "币种", "原币种金额", "汇率", "付款人", "参与分账人", "备注"]
     for col, h in enumerate(headers, 1):
         cell = ws1.cell(row=1, column=col, value=h)
         cell.font = header_font
@@ -55,18 +55,24 @@ async def generate_excel(db: AsyncSession, book_id: int) -> BytesIO:
             ws1.cell(row=row, column=1, value=bill["date"])
             ws1.cell(row=row, column=2, value=bill["category"])
             ws1.cell(row=row, column=3, value=bill["amount"])
-            ws1.cell(row=row, column=4, value=bill["payer"])
-            ws1.cell(row=row, column=5, value=participants)
-            ws1.cell(row=row, column=6, value=bill["remark"])
+            ws1.cell(row=row, column=4, value=bill["currency"])
+            ws1.cell(row=row, column=5, value=bill["original_amount"])
+            ws1.cell(row=row, column=6, value=bill["exchange_rate"])
+            ws1.cell(row=row, column=7, value=bill["payer"])
+            ws1.cell(row=row, column=8, value=participants)
+            ws1.cell(row=row, column=9, value=bill["remark"])
             row += 1
 
     # 设置列宽
     ws1.column_dimensions["A"].width = 14
     ws1.column_dimensions["B"].width = 10
-    ws1.column_dimensions["C"].width = 12
-    ws1.column_dimensions["D"].width = 12
-    ws1.column_dimensions["E"].width = 24
-    ws1.column_dimensions["F"].width = 30
+    ws1.column_dimensions["C"].width = 14
+    ws1.column_dimensions["D"].width = 8
+    ws1.column_dimensions["E"].width = 14
+    ws1.column_dimensions["F"].width = 12
+    ws1.column_dimensions["G"].width = 12
+    ws1.column_dimensions["H"].width = 24
+    ws1.column_dimensions["I"].width = 30
 
     # ---- Sheet 2: 分类汇总 ----
     ws2 = wb.create_sheet("分类汇总")

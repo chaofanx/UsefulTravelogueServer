@@ -14,5 +14,13 @@ class BadRequestError(ValueError):
     """请求不合法（HTTP 400）。"""
 
 
+class NicknameTakenError(BadRequestError):
+    """账本内昵称已被占用（HTTP 409），携带建议昵称供客户端预填。"""
+
+    def __init__(self, message: str, suggested: str):
+        super().__init__(message)
+        self.suggested = suggested
+
+
 class ForbiddenError(PermissionError):
     """无权执行（HTTP 403）。"""

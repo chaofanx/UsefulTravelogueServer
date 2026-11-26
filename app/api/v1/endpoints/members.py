@@ -7,7 +7,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_book_member
 from app.models.user import User
 from app.schemas.common import ok
-from app.schemas.member import AddMemberRequest
+from app.schemas.member import AddMemberRequest, JoinBookRequest
 from app.services.member_service import add_member, join_book, remove_member
 
 router = APIRouter()
@@ -39,15 +39,22 @@ async def add_book_member(
     "/books/{book_id}/join",
     response_model=None,
     summary="通过邀请加入账本",
-    description="当前用户通过邀请链接加入账本，自动使用个人资料中的昵称和头像。",
+    description=(
+        "当前用户通过邀请链接加入账本，默认使用个人资料中的昵称和头像。"
+        "账本内已有同名成员时返回 409，data.suggested_nickname 为建议昵称；"
+        "客户端让用户改名后带 nickname 重试。"
+    ),
 )
 async def join_book_endpoint(
     book_id: int,
+    body: JoinBookRequest | None = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """加入账本 — 被邀请用户点击链接后加入。"""
-    data = await join_book(db, book_id=book_id, user=current_user)
+    data = await join_book(
+        db, book_id=book_id, user=current_user, nickname=body.nickname if body else None
+    )
     return ok(data)
 
 
