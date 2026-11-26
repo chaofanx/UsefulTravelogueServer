@@ -25,7 +25,7 @@ async def test_join_book_duplicate_nickname_returns_409_with_suggestion(
 ):
     _, owner = await _user(db_session, "join_owner", "小明")
     book_id = (
-        await client.post("/api/v1/books", json={"title": "重名"}, headers=owner)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "重名"}, headers=owner)
     ).json()["data"]["id"]
     _, guest = await _user(db_session, "join_2", "小明")
     url = f"/api/v1/books/{book_id}/join"
@@ -55,7 +55,7 @@ async def test_join_book_retry_with_taken_nickname_still_409(
 ):
     _, owner = await _user(db_session, "join_retry_owner", "小明")
     book_id = (
-        await client.post("/api/v1/books", json={"title": "重试"}, headers=owner)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "重试"}, headers=owner)
     ).json()["data"]["id"]
     _, guest = await _user(db_session, "join_retry_guest", "小明")
     url = f"/api/v1/books/{book_id}/join"
@@ -74,7 +74,7 @@ async def test_join_book_long_nickname_suggestion_stays_within_column(
     long_name = "长" * 32
     _, owner = await _user(db_session, "join_long_owner", long_name)
     book_id = (
-        await client.post("/api/v1/books", json={"title": "长名"}, headers=owner)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "长名"}, headers=owner)
     ).json()["data"]["id"]
     _, guest = await _user(db_session, "join_long_guest", long_name)
 
@@ -89,7 +89,7 @@ async def test_join_book_long_nickname_suggestion_stays_within_column(
 async def test_join_book_unique_nickname_unchanged(client: AsyncClient, db_session: AsyncSession):
     _, owner = await _user(db_session, "join_ok_owner", "小明")
     book_id = (
-        await client.post("/api/v1/books", json={"title": "正常"}, headers=owner)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "正常"}, headers=owner)
     ).json()["data"]["id"]
     _, guest = await _user(db_session, "join_ok_guest", "小红")
     resp = await client.post(f"/api/v1/books/{book_id}/join", headers=guest)
@@ -101,7 +101,7 @@ async def test_join_book_unique_nickname_unchanged(client: AsyncClient, db_sessi
 async def test_export_includes_currency_columns(client: AsyncClient, db_session: AsyncSession):
     user, headers = await _user(db_session, "export_cur", "导出", vip=True)
     book_id = (
-        await client.post("/api/v1/books", json={"title": "导出"}, headers=headers)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "导出"}, headers=headers)
     ).json()["data"]["id"]
     bills_url = f"/api/v1/books/{book_id}/bills"
     await client.post(

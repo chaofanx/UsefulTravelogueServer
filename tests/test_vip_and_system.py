@@ -39,18 +39,18 @@ async def test_normal_user_one_book_limit(client: AsyncClient, db_session: Async
     """普通用户仅可创建一个账本，删除后可重新创建。"""
     _, headers = await _create_user(db_session, "normal_book_limit")
 
-    resp = await client.post("/api/v1/books", json={"title": "账本一"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "账本一"}, headers=headers)
     assert resp.status_code == 200
     book_id = resp.json()["data"]["id"]
 
     # 第二本被拦截
-    resp = await client.post("/api/v1/books", json={"title": "账本二"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "账本二"}, headers=headers)
     assert resp.status_code == 403
 
     # 删除后可重新创建
     resp = await client.delete(f"/api/v1/books/{book_id}", headers=headers)
     assert resp.status_code == 200
-    resp = await client.post("/api/v1/books", json={"title": "账本三"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "账本三"}, headers=headers)
     assert resp.status_code == 200
 
 
@@ -60,7 +60,7 @@ async def test_vip_user_multiple_books(client: AsyncClient, db_session: AsyncSes
     _, headers = await _create_user(db_session, "vip_books", vip=True)
 
     for title in ("会员账本一", "会员账本二"):
-        resp = await client.post("/api/v1/books", json={"title": title}, headers=headers)
+        resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": title}, headers=headers)
         assert resp.status_code == 200
 
 
@@ -69,7 +69,7 @@ async def test_bill_vip_features(client: AsyncClient, db_session: AsyncSession):
     """备注、不计入分账为高级会员功能；其他分类支持自定义 emoji。"""
     _, headers = await _create_user(db_session, "bill_features", vip=False)
 
-    resp = await client.post("/api/v1/books", json={"title": "测试账本"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "测试账本"}, headers=headers)
     book_id = resp.json()["data"]["id"]
 
     base_bill = {"category": "餐饮", "amount": 10.5, "payer": "我"}
@@ -130,7 +130,7 @@ async def test_exclude_from_split_not_in_settlement(client: AsyncClient, db_sess
     """不计入分账的账单不参与分账计算。"""
     _, headers = await _create_user(db_session, "settle_exclude", vip=True)
 
-    resp = await client.post("/api/v1/books", json={"title": "分账测试"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "分账测试"}, headers=headers)
     book_id = resp.json()["data"]["id"]
     # 加第二个成员
     resp = await client.post(

@@ -69,6 +69,8 @@ async def create_book_endpoint(
         cover=cover,
         cover_color=body.cover_color,
         date=body.date,
+        start_date=body.start_date,
+        end_date=body.end_date,
     )
     return ok(data)
 
@@ -99,7 +101,7 @@ async def get_book(
     "/books/{book_id}",
     response_model=None,
     summary="更新账本",
-    description="更新账本名称、封面或底色。",
+    description="更新账本名称、封面、底色或旅行范围。历史账本（无旅行范围）必须同时补填开始/结束日期。",
 )
 async def update_book_endpoint(
     book_id: int,
@@ -114,6 +116,8 @@ async def update_book_endpoint(
         title=body.title,
         cover=body.cover,
         cover_color=body.cover_color,
+        start_date=body.start_date,
+        end_date=body.end_date,
     )
     return ok(data)
 

@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
+
 
 class MemberInfo(BaseModel):
     """成员简要信息。"""
@@ -25,6 +27,9 @@ class BookDetail(BaseModel):
     cover: str | None = ""
     cover_color: str | None = "#4A90D9"
     date: str | None = ""
+    start_date: str | None = ""
+    end_date: str | None = ""
+    ended: bool = False
     vip: bool = False
     member_count: int = 0
     members: list[MemberInfo] = []
@@ -43,6 +48,9 @@ class BookListItem(BaseModel):
     cover: str | None = ""
     cover_color: str | None = "#4A90D9"
     date: str | None = ""
+    start_date: str | None = ""
+    end_date: str | None = ""
+    ended: bool = False
     vip: bool = False
     member_count: int = 0
     members: list[MemberInfo] = []
@@ -59,7 +67,9 @@ class CreateBookRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=32, description="账本名称，最长8字")
     cover: str | None = Field(None, description="封面临时路径")
     cover_color: str | None = Field(None, max_length=16, description="封面底色")
-    date: str | None = Field(None, max_length=32, description="出行月份")
+    date: str | None = Field(None, max_length=32, description="出行月份，缺省由开始日期推导")
+    start_date: str = Field(..., pattern=DATE_PATTERN, description="旅行开始日期 YYYY-MM-DD")
+    end_date: str = Field(..., pattern=DATE_PATTERN, description="旅行结束日期 YYYY-MM-DD")
 
 
 class UpdateBookRequest(BaseModel):
@@ -68,6 +78,8 @@ class UpdateBookRequest(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=32)
     cover: str | None = Field(None, max_length=512)
     cover_color: str | None = Field(None, max_length=16)
+    start_date: str | None = Field(None, pattern=DATE_PATTERN)
+    end_date: str | None = Field(None, pattern=DATE_PATTERN)
 
 
 class UpdateBookAliasesRequest(BaseModel):

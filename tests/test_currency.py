@@ -16,7 +16,7 @@ async def _setup(client: AsyncClient, db: AsyncSession, openid: str):
     await db.flush()
     headers = {"Authorization": f"Bearer {create_access_token(data={'user_id': user.id})}"}
     book_id = (
-        await client.post("/api/v1/books", json={"title": "币种"}, headers=headers)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "币种"}, headers=headers)
     ).json()["data"]["id"]
     return user, headers, book_id
 

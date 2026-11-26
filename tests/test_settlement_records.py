@@ -20,7 +20,7 @@ async def _setup(client: AsyncClient, db: AsyncSession, openid: str):
     """创建账本 + 同伴；创建者付 100 元，全员均分 → 同伴欠创建者 50。"""
     user, headers = await _user(db, openid)
     book_id = (
-        await client.post("/api/v1/books", json={"title": "结算"}, headers=headers)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "结算"}, headers=headers)
     ).json()["data"]["id"]
     await client.post(
         f"/api/v1/books/{book_id}/members", json={"nickname": "同伴"}, headers=headers
@@ -122,7 +122,7 @@ async def test_non_member_and_cross_book_record(client: AsyncClient, db_session:
         )
     ).json()["data"]["id"]
     other_book = (
-        await client.post("/api/v1/books", json={"title": "别的"}, headers=stranger)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "别的"}, headers=stranger)
     ).json()["data"]["id"]
     resp = await client.delete(
         f"/api/v1/books/{other_book}/settlements/records/{rec_id}", headers=stranger

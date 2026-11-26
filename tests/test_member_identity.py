@@ -21,7 +21,7 @@ async def _user(db: AsyncSession, openid: str) -> tuple[User, dict]:
 async def _book(client: AsyncClient, headers: dict, extra: list[str]) -> tuple[int, dict[str, int]]:
     """创建账本并添加成员，返回 (book_id, {昵称: member_id})。"""
     book_id = (
-        await client.post("/api/v1/books", json={"title": "身份"}, headers=headers)
+        await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "身份"}, headers=headers)
     ).json()["data"]["id"]
     for name in extra:
         await client.post(

@@ -18,7 +18,7 @@ async def _user(db: AsyncSession, openid: str) -> tuple[User, dict]:
 
 async def _book_with_bill(client: AsyncClient, headers: dict) -> tuple[int, int, int]:
     """创建账本、一笔账单、一条行程，返回 (book_id, bill_id, schedule_id)。"""
-    resp = await client.post("/api/v1/books", json={"title": "权限测试"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "权限测试"}, headers=headers)
     book_id = resp.json()["data"]["id"]
     resp = await client.post(
         f"/api/v1/books/{book_id}/bills",

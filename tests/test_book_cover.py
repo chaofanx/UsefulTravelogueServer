@@ -40,7 +40,7 @@ async def test_create_book_default_random_cover(
     )
     _, headers = await _create_user(db_session, "cover_default")
 
-    resp = await client.post("/api/v1/books", json={"title": "默认封面"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "默认封面"}, headers=headers)
     assert resp.status_code == 200
     body = resp.json()
     assert body["code"] == 0
@@ -63,7 +63,7 @@ async def test_create_book_manual_cover_kept(
 
     resp = await client.post(
         "/api/v1/books",
-        json={"title": "手动封面", "cover": "http://example.com/my-cover.png"},
+        json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "手动封面", "cover": "http://example.com/my-cover.png"},
         headers=headers,
     )
     assert resp.status_code == 200
@@ -77,7 +77,7 @@ async def test_create_book_cover_fetch_failure_degrades(
     """随机封面获取失败时静默降级为空封面，不影响创建。"""
     _, headers = await _create_user(db_session, "cover_degrade")
 
-    resp = await client.post("/api/v1/books", json={"title": "降级封面"}, headers=headers)
+    resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "降级封面"}, headers=headers)
     assert resp.status_code == 200
     assert resp.json()["data"]["cover"] == ""
 

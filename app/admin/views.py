@@ -104,7 +104,8 @@ class BookAdmin(ModelView, model=Book):
 
     column_list = [Book.id, Book.title, Book.creator, Book.date, Book.created_at]
     column_details_list = [
-        Book.id, Book.title, Book.creator, Book.date, Book.cover, Book.cover_color,
+        Book.id, Book.title, Book.creator, Book.date, Book.start_date, Book.end_date,
+        Book.cover, Book.cover_color,
         Book.member_aliases, Book.members, Book.created_at, Book.updated_at,
     ]
     column_labels = {
@@ -112,6 +113,8 @@ class BookAdmin(ModelView, model=Book):
         Book.title: "账本名称",
         Book.creator: "创建者",
         Book.date: "出行月份",
+        Book.start_date: "旅行开始日期",
+        Book.end_date: "旅行结束日期",
         Book.cover: "封面",
         Book.cover_color: "底色",
         Book.member_aliases: "成员别名",

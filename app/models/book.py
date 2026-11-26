@@ -28,6 +28,9 @@ class Book(Base):
         String(16), nullable=True, default="#4A90D9"
     )
     date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # 旅行范围（YYYY-MM-DD）。历史账本为空，下次编辑时强制补填
+    start_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    end_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
     vip: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     member_aliases: Mapped[dict | None] = mapped_column(
         JSON(), nullable=True, default=None

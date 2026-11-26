@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.models.bill import Bill
 from app.models.member import BookMember
+from app.services.book_service import ensure_date_in_book_range
 from app.services.exchange_rate_service import get_rate_to_cny, to_cny, validate_currency
 from app.services.member_identity import display_names, resolve_payer, resolve_split
 from app.utils.constants import (
@@ -130,6 +131,8 @@ async def create_bill(
     Returns:
         创建后的账单字典。
     """
+    date = date or today_str()
+    await ensure_date_in_book_range(db, book_id, date)
     members = await _load_members(db, book_id)
     payer_name, payer_member_id = resolve_payer(members, payer, payer_member_id)
     if split_participants is not None or split_member_ids is not None:
@@ -150,7 +153,7 @@ async def create_bill(
         payer_member_id=payer_member_id,
         payer_id=payer_id,
         time=time or now_time_str(),
-        date=date or today_str(),
+        date=date,
         remark=remark or "",
         exclude_from_split=bool(exclude_from_split),
         split_participants=split_participants,
@@ -237,6 +240,7 @@ async def update_bill(
     if remark is not None:
         bill.remark = remark
     if date is not None:
+        await ensure_date_in_book_range(db, bill.book_id, date)
         bill.date = date
     if time is not None:
         bill.time = time

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.models.schedule import Schedule
+from app.services.book_service import ensure_date_in_book_range
 from app.utils.constants import get_day_of_week, today_str
 
 
@@ -79,6 +80,7 @@ async def create_schedule(
         创建后的行程字典。
     """
     date_str = date or today_str()
+    await ensure_date_in_book_range(db, book_id, date_str)
     schedule = Schedule(
         book_id=book_id,
         location=location,
@@ -151,6 +153,7 @@ async def update_schedule(
     if notes is not None:
         schedule.notes = notes
     if date is not None:
+        await ensure_date_in_book_range(db, schedule.book_id, date)
         schedule.date = date
         schedule.day_of_week = get_day_of_week(date)
 
