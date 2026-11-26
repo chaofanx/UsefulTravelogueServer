@@ -7,7 +7,14 @@ from app.core.database import get_db
 from app.core.dependencies import require_book_member
 from app.models.user import User
 from app.schemas.common import ok
-from app.services.settlement_service import get_settlements, get_team_settlement
+from app.schemas.settlement import CreateSettlementRecordRequest
+from app.services.settlement_service import (
+    create_record,
+    delete_record,
+    get_settlements,
+    get_team_settlement,
+    list_records,
+)
 
 router = APIRouter()
 
@@ -43,3 +50,59 @@ async def team_settlement(
     """获取团队总方案。"""
     data = await get_team_settlement(db, book_id)
     return ok(data)
+
+
+@router.get(
+    "/books/{book_id}/settlements/records",
+    response_model=None,
+    summary="结算记录列表",
+    description="已确认的转账记录，按时间倒序。",
+)
+async def settlement_records(
+    book_id: int,
+    current_user: User = Depends(require_book_member),
+    db: AsyncSession = Depends(get_db),
+):
+    """结算记录列表。"""
+    return ok(await list_records(db, book_id))
+
+
+@router.post(
+    "/books/{book_id}/settlements/records",
+    response_model=None,
+    summary="标记已还款",
+    description="记录 from 成员已向 to 成员转账，分账方案会相应扣减。",
+)
+async def add_settlement_record(
+    book_id: int,
+    body: CreateSettlementRecordRequest,
+    current_user: User = Depends(require_book_member),
+    db: AsyncSession = Depends(get_db),
+):
+    """标记已还款。"""
+    data = await create_record(
+        db,
+        book_id,
+        from_member_id=body.from_member_id,
+        to_member_id=body.to_member_id,
+        amount=body.amount,
+        created_by=current_user.id,
+    )
+    return ok(data)
+
+
+@router.delete(
+    "/books/{book_id}/settlements/records/{record_id}",
+    response_model=None,
+    summary="撤销已还款",
+    description="删除一条结算记录。",
+)
+async def remove_settlement_record(
+    book_id: int,
+    record_id: int,
+    current_user: User = Depends(require_book_member),
+    db: AsyncSession = Depends(get_db),
+):
+    """撤销已还款。"""
+    await delete_record(db, book_id, record_id)
+    return ok(message="结算记录已删除")

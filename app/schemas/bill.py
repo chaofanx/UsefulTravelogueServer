@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class BillItem(BaseModel):
@@ -11,8 +11,13 @@ class BillItem(BaseModel):
     id: int
     category: str
     icon: str | None = ""
-    amount: float
+    amount: float = Field(..., description="折算后的人民币金额")
+    currency: str = "CNY"
+    original_amount: float | None = Field(None, description="原币种金额，仅非人民币账单有值")
+    exchange_rate: float | None = Field(None, description="记账时 1 单位原币种折合人民币")
     payer: str
+    payer_member_id: int | None = None
+    split_member_ids: list[int] | None = None
     time: str | None = ""
     date: str | None = ""
     remark: str | None = ""
@@ -45,8 +50,17 @@ class CreateBillRequest(BaseModel):
     """添加账单请求体。"""
 
     category: str = Field(..., description="分类：餐饮/交通/住宿/娱乐/门票/购物/其他")
-    amount: float = Field(..., gt=0, description="金额，正数")
-    payer: str = Field(..., max_length=32, description="付款人名称")
+    amount: float = Field(..., gt=0, description="金额，正数；币种为 currency（默认人民币）")
+    currency: str | None = Field(
+        None, max_length=3, description="币种代码，默认 CNY；非 CNY 时后端按当前汇率折算人民币"
+    )
+    payer: str | None = Field(
+        None, max_length=32, description="付款人昵称（旧客户端）；与 payer_member_id 至少传一个"
+    )
+    payer_member_id: int | None = Field(None, description="付款人成员 ID，优先于 payer")
+    split_member_ids: list[int] | None = Field(
+        None, description="分账参与人成员 ID 列表，优先于 split_participants"
+    )
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16, description="日期，默认当天")
     time: str | None = Field(None, max_length=8, description="时间，默认当前时分")
@@ -63,13 +77,26 @@ class CreateBillRequest(BaseModel):
         None, description="成员别名映射 {原名: 别名}"
     )
 
+    @model_validator(mode="after")
+    def _require_payer(self):
+        if not self.payer and self.payer_member_id is None:
+            raise ValueError("payer 与 payer_member_id 至少传一个")
+        return self
+
 
 class UpdateBillRequest(BaseModel):
     """更新账单请求体 — 所有字段可选。"""
 
     category: str | None = Field(None, max_length=16)
-    amount: float | None = Field(None, gt=0)
+    amount: float | None = Field(None, gt=0, description="金额，币种为 currency 或账单原币种")
+    currency: str | None = Field(
+        None, max_length=3, description="币种代码；更换币种时必须同时传 amount"
+    )
     payer: str | None = Field(None, max_length=32)
+    payer_member_id: int | None = Field(None, description="付款人成员 ID，优先于 payer")
+    split_member_ids: list[int] | None = Field(
+        None, description="分账参与人成员 ID 列表，优先于 split_participants"
+    )
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16)
     time: str | None = Field(None, max_length=8)

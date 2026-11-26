@@ -171,22 +171,27 @@ async def remove_member(db: AsyncSession, book_id: int, member_id: int) -> None:
         raise BadRequestError("不可移除账本创建者")
 
     removed_nickname = member.nickname
+    removed_id = member.id
 
     await db.delete(member)
     await db.flush()
 
-    # 从所有账单的 split_participants 中移除该成员，自动重新分账
+    # 从所有账单的分摊人中移除该成员，自动重新分账（成员 ID 与昵称两份都要清理）
     bill_result = await db.execute(
         select(Bill).where(Bill.book_id == book_id)
     )
     bills = list(bill_result.scalars().all())
     for bill in bills:
+        if bill.payer_member_id == removed_id:
+            bill.payer_member_id = None
+        if bill.split_member_ids and removed_id in bill.split_member_ids:
+            bill.split_member_ids = [
+                i for i in bill.split_member_ids if i != removed_id
+            ] or None
         if bill.split_participants and removed_nickname in bill.split_participants:
             bill.split_participants = [
                 n for n in bill.split_participants if n != removed_nickname
-            ]
-            if not bill.split_participants:
-                bill.split_participants = None
+            ] or None
 
     # 从账本的 member_aliases 中移除该成员
     book_result = await db.execute(select(Book).where(Book.id == book_id))

@@ -7,6 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.bill import Bill
 from app.models.member import BookMember
+from app.services.member_identity import (
+    bill_participant_ids,
+    bill_payer_id,
+    unique_name_map,
+)
 from app.utils.constants import get_color_for_category, get_icon_for_category
 
 
@@ -65,22 +70,16 @@ async def get_statistics(
     # 按金额降序排列
     categories.sort(key=lambda c: c["value"], reverse=True)
 
-    # 按成员统计：已付金额（不计入分账的账单不参与个人收支计算）
+    # 按成员统计（按成员 ID；不计入分账的账单不参与个人收支计算）
     split_bills = [b for b in bills if not b.exclude_from_split]
-    member_paid: dict[str, float] = defaultdict(float)
+    name_map = unique_name_map(members)
+    member_paid: dict[int, float] = defaultdict(float)
+    member_should_pay: dict[int, float] = defaultdict(float)
     for bill in split_bills:
-        member_paid[bill.payer] += float(bill.amount)
-
-    # 按成员统计：应付金额（按每笔账单的参与人计算）
-    member_nicknames = {m.nickname for m in members}
-    member_should_pay: dict[str, float] = defaultdict(float)
-    for bill in split_bills:
-        if bill.split_participants and len(bill.split_participants) > 0:
-            participants = [
-                n for n in bill.split_participants if n in member_nicknames
-            ]
-        else:
-            participants = list(member_nicknames)
+        payer_id = bill_payer_id(bill, name_map)
+        if payer_id is not None:
+            member_paid[payer_id] += float(bill.amount)
+        participants = bill_participant_ids(bill, members, name_map)
         if participants:
             share = float(bill.amount) / len(participants)
             for p in participants:
@@ -89,8 +88,8 @@ async def get_statistics(
     member_stats = []
     for m in members:
         member_id = m.user_id or m.id
-        paid = round(member_paid.get(m.nickname, 0.0), 2)
-        should_pay = round(member_should_pay.get(m.nickname, 0.0), 2)
+        paid = round(member_paid.get(m.id, 0.0), 2)
+        should_pay = round(member_should_pay.get(m.id, 0.0), 2)
         member_stats.append({
             "member_id": member_id,
             "nickname": m.nickname,

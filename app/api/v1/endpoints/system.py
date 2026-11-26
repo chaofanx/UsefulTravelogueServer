@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.common import ok
 from app.utils.constants import CATEGORY_EMOJI_MAP
+from app.services.exchange_rate_service import get_rates_payload
 from app.services.system_service import get_about_info, get_other_emojis
 
 router = APIRouter()
@@ -47,3 +48,14 @@ async def categories():
     return ok(
         {"categories": [{"name": n, "icon": e} for n, e in CATEGORY_EMOJI_MAP.items()]}
     )
+
+
+@router.get(
+    "/system/exchange-rates",
+    response_model=None,
+    summary="获取币种与汇率",
+    description="可记账币种及其折合人民币的汇率（后端缓存，每天更新）。账单金额以人民币入账，汇率仅用于折算预览。",
+)
+async def exchange_rates():
+    """获取币种与汇率 — 记账表单选择非人民币币种时调用。"""
+    return ok(await get_rates_payload())

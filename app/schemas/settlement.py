@@ -7,6 +7,7 @@ class SettleUser(BaseModel):
     """分账用户信息。"""
 
     id: int
+    member_id: int | None = None
     nickname: str
     avatar: str | None = ""
     avatar_color: str | None = ""
@@ -45,3 +46,11 @@ class TeamSettlementData(BaseModel):
     transfers: list[TeamTransfer]
     total_transfers: int
     total_amount: float
+
+
+class CreateSettlementRecordRequest(BaseModel):
+    """新增结算记录请求体：from 成员已向 to 成员转账。"""
+
+    from_member_id: int
+    to_member_id: int
+    amount: float = Field(..., gt=0, description="已转账金额，正数")

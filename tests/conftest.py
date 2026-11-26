@@ -65,6 +65,30 @@ def _stub_random_cover(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def _stub_exchange_rates(monkeypatch):
+    """桩掉汇率接口并重置缓存，保持测试离线。
+
+    rates 为「1 人民币 = N 外币」：JPY 20 → 1 JPY = 0.05 CNY；USD 0.125 → 1 USD = 8 CNY。
+    """
+    from app.services import exchange_rate_service as svc
+
+    calls = {"n": 0}
+
+    async def _fake_fetch() -> dict:
+        calls["n"] += 1
+        return {
+            "rates": {"CNY": 1, "JPY": 20.0, "USD": 0.125, "VND": 4000.0},
+            "updated_at": "test",
+        }
+
+    monkeypatch.setattr(svc, "_fetch_rates", _fake_fetch)
+    monkeypatch.setattr(
+        svc, "_cache", {"rates": None, "updated_at": "", "fetched_at": 0.0}
+    )
+    return calls
+
+
 @pytest_asyncio.fixture
 async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """创建异步 HTTP 测试客户端，注入测试数据库会话。"""
