@@ -14,17 +14,17 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.admin import router as admin_router
+from app.admin import setup_admin
 from app.api.v1.router import router as v1_router
 from app.core.config import settings
+from app.core.database import engine
+from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理 — 启动时初始化资源，关闭时清理。"""
     # 启动
-    from app.core.database import engine
-
     yield
     # 关闭
     await engine.dispose()
@@ -78,6 +78,21 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
 
 
+def _business_error_handler(status_code: int):
+    async def handler(request: Request, exc: Exception):
+        return JSONResponse(
+            status_code=status_code,
+            content={"code": status_code, "message": str(exc), "data": None},
+        )
+
+    return handler
+
+
+app.add_exception_handler(NotFoundError, _business_error_handler(404))
+app.add_exception_handler(BadRequestError, _business_error_handler(400))
+app.add_exception_handler(ForbiddenError, _business_error_handler(403))
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """请求验证异常处理。"""
@@ -111,7 +126,9 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # ---- 注册路由 ----
 app.include_router(v1_router, prefix="/api/v1")
-app.include_router(admin_router, prefix="/admin", include_in_schema=False)
+
+# ---- 管理后台（SQLAdmin，/admin，表单登录）----
+setup_admin(app, engine)
 
 # ---- 静态文件（用户上传的图片）----
 app.mount("/uploads", StaticFiles(directory=settings.upload_path), name="uploads")

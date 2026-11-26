@@ -20,6 +20,7 @@ class BookDetail(BaseModel):
     """账本详情。"""
 
     id: int
+    creator_id: int
     title: str
     cover: str | None = ""
     cover_color: str | None = "#4A90D9"

@@ -5,6 +5,7 @@ from collections import defaultdict
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import NotFoundError
 from app.models.schedule import Schedule
 from app.utils.constants import get_day_of_week, today_str
 
@@ -100,6 +101,7 @@ async def create_schedule(
 async def update_schedule(
     db: AsyncSession,
     schedule_id: int,
+    book_id: int | None = None,
     location: str | None = None,
     address: str | None = None,
     latitude: float | None = None,
@@ -113,6 +115,7 @@ async def update_schedule(
     Args:
         db: 数据库会话。
         schedule_id: 行程 ID。
+        book_id: 所属账本 ID；传入时只匹配该账本内的行程（API 层必传，防止跨账本操作）。
         location: 新地点。
         address: 新地址。
         latitude: 新纬度。
@@ -127,10 +130,13 @@ async def update_schedule(
     Raises:
         LookupError: 行程不存在时抛出。
     """
-    result = await db.execute(select(Schedule).where(Schedule.id == schedule_id))
+    query = select(Schedule).where(Schedule.id == schedule_id)
+    if book_id is not None:
+        query = query.where(Schedule.book_id == book_id)
+    result = await db.execute(query)
     schedule = result.scalar_one_or_none()
     if schedule is None:
-        raise LookupError("行程不存在")
+        raise NotFoundError("行程不存在")
 
     if location is not None:
         schedule.location = location
@@ -152,20 +158,26 @@ async def update_schedule(
     return _format_schedule_item(schedule)
 
 
-async def delete_schedule(db: AsyncSession, schedule_id: int) -> None:
+async def delete_schedule(
+    db: AsyncSession, schedule_id: int, book_id: int | None = None
+) -> None:
     """删除行程。
 
     Args:
         db: 数据库会话。
         schedule_id: 行程 ID。
+        book_id: 所属账本 ID；传入时只匹配该账本内的行程（API 层必传，防止跨账本操作）。
 
     Raises:
         LookupError: 行程不存在时抛出。
     """
-    result = await db.execute(select(Schedule).where(Schedule.id == schedule_id))
+    query = select(Schedule).where(Schedule.id == schedule_id)
+    if book_id is not None:
+        query = query.where(Schedule.book_id == book_id)
+    result = await db.execute(query)
     schedule = result.scalar_one_or_none()
     if schedule is None:
-        raise LookupError("行程不存在")
+        raise NotFoundError("行程不存在")
 
     await db.delete(schedule)
     await db.flush()

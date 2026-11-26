@@ -13,6 +13,17 @@ CATEGORY_ICON_MAP: dict[str, str] = {
     "其他": "other",
 }
 
+# 分类 → 记账表单展示用 emoji（前端通过 /system/categories 获取，顺序即展示顺序）
+CATEGORY_EMOJI_MAP: dict[str, str] = {
+    "餐饮": "🍽️",
+    "交通": "🚗",
+    "住宿": "🏨",
+    "娱乐": "🎮",
+    "门票": "🎫",
+    "购物": "🛍️",
+    "其他": "📦",
+}
+
 # 分类 → 图标颜色 映射表
 CATEGORY_COLOR_MAP: dict[str, str] = {
     "餐饮": "#FF6B6B",

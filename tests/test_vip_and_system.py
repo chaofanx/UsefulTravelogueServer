@@ -100,6 +100,9 @@ async def test_bill_vip_features(client: AsyncClient, db_session: AsyncSession):
 
     # 高级会员：备注 + 不计入分账 + 自定义 emoji 均可用
     _, vip_headers = await _create_user(db_session, "bill_features_vip", vip=True)
+    # 账本级鉴权：会员须先通过邀请加入账本，才能在其中记账
+    resp = await client.post(f"/api/v1/books/{book_id}/join", headers=vip_headers)
+    assert resp.status_code == 200
     resp = await client.post(
         f"/api/v1/books/{book_id}/bills",
         json={

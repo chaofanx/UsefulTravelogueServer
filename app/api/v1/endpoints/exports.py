@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_book_member
 from app.models.user import User
 from app.services.export_service import generate_excel
 
@@ -20,7 +20,7 @@ router = APIRouter()
 )
 async def export_excel(
     book_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_book_member),
     db: AsyncSession = Depends(get_db),
 ):
     """导出 Excel — 统计页点击「导出为 Excel 表格」。"""

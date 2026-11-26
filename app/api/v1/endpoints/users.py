@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import ok
 from app.schemas.user import LoginResponse, UpdateProfileRequest, UserProfileResponse, WechatLoginRequest
 from app.services.user_service import get_user_profile, update_user_profile, wechat_login
 
@@ -30,10 +31,8 @@ async def login(
         avatar=body.avatar,
     )
 
-    return {
-        "code": 0,
-        "message": "success",
-        "data": {
+    return ok(
+        {
             "token": token,
             "user": {
                 "id": user.id,
@@ -43,8 +42,8 @@ async def login(
                 "vip": user.vip,
                 "created_at": user.created_at,
             },
-        },
-    }
+        }
+    )
 
 
 @router.get(
@@ -59,7 +58,7 @@ async def get_profile(
 ):
     """获取当前用户个人资料。"""
     profile = await get_user_profile(db, current_user)
-    return {"code": 0, "message": "success", "data": profile}
+    return ok(profile)
 
 
 @router.put(
@@ -80,4 +79,4 @@ async def update_profile(
         nickname=body.nickname,
         avatar=body.avatar,
     )
-    return {"code": 0, "message": "success", "data": profile}
+    return ok(profile)

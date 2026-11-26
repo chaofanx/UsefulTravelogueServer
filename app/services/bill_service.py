@@ -5,6 +5,7 @@ from collections import defaultdict
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import NotFoundError
 from app.models.bill import Bill
 from app.utils.constants import (
     get_day_of_week,
@@ -154,6 +155,7 @@ async def create_bill(
 async def update_bill(
     db: AsyncSession,
     bill_id: int,
+    book_id: int | None = None,
     category: str | None = None,
     amount: float | None = None,
     payer: str | None = None,
@@ -170,6 +172,7 @@ async def update_bill(
     Args:
         db: 数据库会话。
         bill_id: 账单 ID。
+        book_id: 所属账本 ID；传入时只匹配该账本内的账单（API 层必传，防止跨账本操作）。
         category: 新分类。
         amount: 新金额。
         payer: 新付款人。
@@ -185,10 +188,13 @@ async def update_bill(
     Raises:
         LookupError: 账单不存在时抛出。
     """
-    result = await db.execute(select(Bill).where(Bill.id == bill_id))
+    query = select(Bill).where(Bill.id == bill_id)
+    if book_id is not None:
+        query = query.where(Bill.book_id == book_id)
+    result = await db.execute(query)
     bill = result.scalar_one_or_none()
     if bill is None:
-        raise LookupError("账单不存在")
+        raise NotFoundError("账单不存在")
 
     if category is not None:
         bill.category = category
@@ -216,20 +222,26 @@ async def update_bill(
     return _format_bill_item(bill)
 
 
-async def delete_bill(db: AsyncSession, bill_id: int) -> None:
+async def delete_bill(
+    db: AsyncSession, bill_id: int, book_id: int | None = None
+) -> None:
     """删除账单。
 
     Args:
         db: 数据库会话。
         bill_id: 账单 ID。
+        book_id: 所属账本 ID；传入时只匹配该账本内的账单（API 层必传，防止跨账本操作）。
 
     Raises:
         LookupError: 账单不存在时抛出。
     """
-    result = await db.execute(select(Bill).where(Bill.id == bill_id))
+    query = select(Bill).where(Bill.id == bill_id)
+    if book_id is not None:
+        query = query.where(Bill.book_id == book_id)
+    result = await db.execute(query)
     bill = result.scalar_one_or_none()
     if bill is None:
-        raise LookupError("账单不存在")
+        raise NotFoundError("账单不存在")
 
     await db.delete(bill)
     await db.flush()

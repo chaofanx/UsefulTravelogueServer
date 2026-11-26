@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, UploadFile
 
 from app.core.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import ok
 from app.services.upload_service import save_upload_file
 
 router = APIRouter()
@@ -21,4 +22,4 @@ async def upload_file(
 ):
     """上传单张图片，返回 {url}，如 /uploads/<uuid>.jpg。"""
     url = await save_upload_file(file)
-    return {"code": 0, "message": "success", "data": {"url": url}}
+    return ok({"url": url})

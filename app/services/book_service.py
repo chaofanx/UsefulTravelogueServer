@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.book import Book
 from app.models.member import BookMember
 from app.models.user import User
@@ -77,7 +78,7 @@ async def create_book(
         )
         existing = count_result.scalar() or 0
         if existing >= 1:
-            raise PermissionError("普通用户仅可创建一个账本，升级高级会员可创建多个")
+            raise ForbiddenError("普通用户仅可创建一个账本，升级高级会员可创建多个")
 
     book = Book(
         creator_id=user.id,
@@ -118,17 +119,7 @@ async def get_book_detail(db: AsyncSession, book_id: int) -> dict:
     Raises:
         LookupError: 账本不存在时抛出。
     """
-    result = await db.execute(
-        select(Book)
-        .where(Book.id == book_id)
-        .options(
-            selectinload(Book.members).selectinload(BookMember.user),
-            selectinload(Book.creator),
-        )
-    )
-    book = result.unique().scalar_one_or_none()
-    if book is None:
-        raise LookupError("账本不存在")
+    book = await _get_book(db, book_id)
 
     return _format_book_item(book)
 
@@ -152,17 +143,7 @@ async def update_book(
     Returns:
         更新后的账本详情字典。
     """
-    result = await db.execute(
-        select(Book)
-        .where(Book.id == book_id)
-        .options(
-            selectinload(Book.members).selectinload(BookMember.user),
-            selectinload(Book.creator),
-        )
-    )
-    book = result.unique().scalar_one_or_none()
-    if book is None:
-        raise LookupError("账本不存在")
+    book = await _get_book(db, book_id)
 
     if title is not None:
         book.title = title
@@ -188,7 +169,7 @@ async def delete_book(db: AsyncSession, book_id: int) -> None:
     result = await db.execute(select(Book).where(Book.id == book_id))
     book = result.scalar_one_or_none()
     if book is None:
-        raise LookupError("账本不存在")
+        raise NotFoundError("账本不存在")
 
     await db.delete(book)
     await db.flush()
@@ -209,6 +190,21 @@ async def update_book_aliases(
     Returns:
         更新后的账本详情字典。
     """
+    book = await _get_book(db, book_id)
+
+    # 过滤掉空别名的条目
+    cleaned = {k: v for k, v in member_aliases.items() if v}
+    book.member_aliases = cleaned if cleaned else None
+    await db.flush()
+    return _format_book_item(book)
+
+
+async def _get_book(db: AsyncSession, book_id: int) -> Book:
+    """按 ID 加载账本（含成员及其用户、创建者）。
+
+    Raises:
+        NotFoundError: 账本不存在时抛出。
+    """
     result = await db.execute(
         select(Book)
         .where(Book.id == book_id)
@@ -219,13 +215,8 @@ async def update_book_aliases(
     )
     book = result.unique().scalar_one_or_none()
     if book is None:
-        raise LookupError("账本不存在")
-
-    # 过滤掉空别名的条目
-    cleaned = {k: v for k, v in member_aliases.items() if v}
-    book.member_aliases = cleaned if cleaned else None
-    await db.flush()
-    return _format_book_item(book)
+        raise NotFoundError("账本不存在")
+    return book
 
 
 def _format_book_item(book: Book) -> dict:
@@ -243,6 +234,7 @@ def _format_book_item(book: Book) -> dict:
 
     return {
         "id": book.id,
+        "creator_id": book.creator_id,
         "title": book.title,
         "cover": book.cover or "",
         "cover_color": book.cover_color or "#4A90D9",

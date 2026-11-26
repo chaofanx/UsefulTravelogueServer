@@ -1,11 +1,12 @@
 """行程模块接口。"""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_book_member
 from app.models.user import User
+from app.schemas.common import ok
 from app.schemas.schedule import CreateScheduleRequest, UpdateScheduleRequest
 from app.services.schedule_service import (
     create_schedule,
@@ -25,12 +26,12 @@ router = APIRouter()
 )
 async def list_schedules(
     book_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_book_member),
     db: AsyncSession = Depends(get_db),
 ):
     """获取行程列表 — 行程页 onLoad/onShow 调用。"""
     data = await get_schedules(db, book_id)
-    return {"code": 0, "message": "success", "data": data}
+    return ok(data)
 
 
 @router.post(
@@ -42,7 +43,7 @@ async def list_schedules(
 async def add_schedule(
     book_id: int,
     body: CreateScheduleRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_book_member),
     db: AsyncSession = Depends(get_db),
 ):
     """添加行程 — 行程页浮层点击确定。"""
@@ -59,7 +60,7 @@ async def add_schedule(
         notes=body.notes,
         date=body.date,
     )
-    return {"code": 0, "message": "success", "data": data}
+    return ok(data)
 
 
 @router.put(
@@ -72,28 +73,23 @@ async def edit_schedule(
     book_id: int,
     schedule_id: int,
     body: UpdateScheduleRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_book_member),
     db: AsyncSession = Depends(get_db),
 ):
     """更新行程 — 编辑浮层点击保存。"""
-    try:
-        data = await update_schedule(
-            db,
-            schedule_id=schedule_id,
-            location=body.location,
-            address=body.address,
-            latitude=body.latitude,
-            longitude=body.longitude,
-            period=body.period,
-            notes=body.notes,
-            date=body.date,
-        )
-        return {"code": 0, "message": "success", "data": data}
-    except LookupError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": 404, "message": "行程不存在"},
-        )
+    data = await update_schedule(
+        db,
+        schedule_id=schedule_id,
+        book_id=book_id,
+        location=body.location,
+        address=body.address,
+        latitude=body.latitude,
+        longitude=body.longitude,
+        period=body.period,
+        notes=body.notes,
+        date=body.date,
+    )
+    return ok(data)
 
 
 @router.delete(
@@ -105,15 +101,9 @@ async def edit_schedule(
 async def remove_schedule(
     book_id: int,
     schedule_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_book_member),
     db: AsyncSession = Depends(get_db),
 ):
     """删除行程 — 扩展编辑浮层中删除入口。"""
-    try:
-        await delete_schedule(db, schedule_id)
-        return {"code": 0, "message": "行程已删除"}
-    except LookupError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": 404, "message": "行程不存在"},
-        )
+    await delete_schedule(db, schedule_id, book_id=book_id)
+    return ok(message="行程已删除")

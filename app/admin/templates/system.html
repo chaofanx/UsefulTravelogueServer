@@ -1,0 +1,29 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  {% if message %}
+  <div class="alert alert-info">{{ message }}</div>
+  {% endif %}
+
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">关于信息</h3></div>
+    <div class="card-body">
+      <form method="post">
+        <textarea name="about" class="form-control mb-3" rows="6">{{ about }}</textarea>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">「其他」分类可选 emoji</h3></div>
+    <div class="card-body">
+      <p class="text-muted">用空格、逗号或换行分隔；保存后小程序记账页立即生效。</p>
+      <form method="post">
+        <textarea name="emojis" class="form-control mb-3" rows="3">{{ emojis_text }}</textarea>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

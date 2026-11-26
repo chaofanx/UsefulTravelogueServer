@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.schemas.common import ok
+from app.utils.constants import CATEGORY_EMOJI_MAP
 from app.services.system_service import get_about_info, get_other_emojis
 
 router = APIRouter()
@@ -19,11 +21,7 @@ router = APIRouter()
 async def about(db: AsyncSession = Depends(get_db)):
     """获取关于信息 — 个人中心点击「关于好用旅记」时调用。"""
     content = await get_about_info(db)
-    return {
-        "code": 0,
-        "message": "success",
-        "data": {"about": content, "version": settings.APP_VERSION},
-    }
+    return ok({"about": content, "version": settings.APP_VERSION})
 
 
 @router.get(
@@ -35,4 +33,17 @@ async def about(db: AsyncSession = Depends(get_db)):
 async def other_emojis(db: AsyncSession = Depends(get_db)):
     """获取可选 emoji 列表 — 记一笔选中「其他」分类时调用。"""
     emojis = await get_other_emojis(db)
-    return {"code": 0, "message": "success", "data": {"emojis": emojis}}
+    return ok({"emojis": emojis})
+
+
+@router.get(
+    "/system/categories",
+    response_model=None,
+    summary="获取账单分类列表",
+    description="记账表单的分类及展示 emoji，顺序即展示顺序。分类名与账单 category 字段一致。",
+)
+async def categories():
+    """获取分类列表 — 小程序记账表单渲染分类时调用，避免前后端各维护一份。"""
+    return ok(
+        {"categories": [{"name": n, "icon": e} for n, e in CATEGORY_EMOJI_MAP.items()]}
+    )

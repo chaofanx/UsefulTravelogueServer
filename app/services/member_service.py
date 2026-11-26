@@ -3,6 +3,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import BadRequestError, NotFoundError
 from app.models.bill import Bill
 from app.models.book import Book
 from app.models.member import BookMember
@@ -35,7 +36,7 @@ async def add_member(
     book_result = await db.execute(select(Book).where(Book.id == book_id))
     book = book_result.scalar_one_or_none()
     if book is None:
-        raise LookupError("账本不存在")
+        raise NotFoundError("账本不存在")
 
     # 检查是否已存在同名成员
     exist_result = await db.execute(
@@ -45,7 +46,7 @@ async def add_member(
         )
     )
     if exist_result.scalar_one_or_none():
-        raise ValueError(f"成员「{nickname}」已存在")
+        raise BadRequestError(f"成员「{nickname}」已存在")
 
     # 获取用户信息补充头像
     avatar = ""
@@ -104,7 +105,7 @@ async def join_book(db: AsyncSession, book_id: int, user: User) -> dict:
     book_result = await db.execute(select(Book).where(Book.id == book_id))
     book = book_result.scalar_one_or_none()
     if book is None:
-        raise LookupError("账本不存在")
+        raise NotFoundError("账本不存在")
 
     # 检查用户是否已是成员（按 user_id 去重）
     if user.id:
@@ -115,7 +116,7 @@ async def join_book(db: AsyncSession, book_id: int, user: User) -> dict:
             )
         )
         if exist_result.scalar_one_or_none():
-            raise ValueError("你已是该账本的成员")
+            raise BadRequestError("你已是该账本的成员")
 
     # 计算 avatar_color
     count_result = await db.execute(
@@ -164,10 +165,10 @@ async def remove_member(db: AsyncSession, book_id: int, member_id: int) -> None:
     )
     member = result.scalar_one_or_none()
     if member is None:
-        raise LookupError("成员不存在")
+        raise NotFoundError("成员不存在")
 
     if member.is_creator:
-        raise ValueError("不可移除账本创建者")
+        raise BadRequestError("不可移除账本创建者")
 
     removed_nickname = member.nickname
 

@@ -5,16 +5,16 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.exceptions import NotFoundError
 from app.core.security import create_access_token
 from app.models.book import Book
 from app.models.user import User
 from app.services import cover_service
+from app.services.admin_service import reset_book_cover
 
 # 导入时绑定原始函数（conftest 的 autouse fixture 会将模块属性桩掉，
 # 服务级测试需要用原始实现）
 _real_fetch = cover_service.fetch_random_landscape_cover
-
-AUTH = (settings.ADMIN_USERNAME, settings.ADMIN_PASSWORD)
 
 
 async def _create_user(db: AsyncSession, openid: str) -> tuple[User, dict]:
@@ -83,53 +83,21 @@ async def test_create_book_cover_fetch_failure_degrades(
 
 
 @pytest.mark.asyncio
-async def test_admin_reset_book_cover(
-    client: AsyncClient, db_session: AsyncSession, monkeypatch
-):
-    """管理后台可将账本封面重置为随机风景图；获取失败时封面不变。"""
-
-    async def _fake_fetch() -> str:
-        return "/uploads/reset-cover.jpg"
-
-    monkeypatch.setattr(
-        cover_service, "fetch_random_landscape_cover", _fake_fetch
-    )
+async def test_reset_book_cover_service(db_session: AsyncSession):
+    """后台「重置为随机封面」动作调用的服务：更新封面，账本不存在时抛 NotFoundError。"""
     user = User(openid="cover_reset_owner", nickname="账本主")
     db_session.add(user)
     await db_session.flush()
     book = Book(creator_id=user.id, title="重置封面账本", cover="http://old.png")
     db_session.add(book)
     await db_session.flush()
-    book_id = book.id
 
-    # 未认证 → 401
-    resp = await client.post(f"/admin/resources/books/{book_id}/reset-cover")
-    assert resp.status_code == 401
-
-    # 重置成功 → 302 且封面更新
-    resp = await client.post(f"/admin/resources/books/{book_id}/reset-cover", auth=AUTH)
-    assert resp.status_code == 302
+    await reset_book_cover(db_session, book.id, "http://test/uploads/reset-cover.jpg")
     await db_session.refresh(book)
     assert book.cover == "http://test/uploads/reset-cover.jpg"
 
-    # 获取随机封面失败 → 302 带提示，封面不变
-    async def _fail_fetch() -> str:
-        return ""
-
-    monkeypatch.setattr(
-        cover_service, "fetch_random_landscape_cover", _fail_fetch
-    )
-    resp = await client.post(f"/admin/resources/books/{book_id}/reset-cover", auth=AUTH)
-    assert resp.status_code == 302
-    await db_session.refresh(book)
-    assert book.cover == "http://test/uploads/reset-cover.jpg"
-
-    # 账本不存在 → 404
-    monkeypatch.setattr(
-        cover_service, "fetch_random_landscape_cover", _fake_fetch
-    )
-    resp = await client.post("/admin/resources/books/999999/reset-cover", auth=AUTH)
-    assert resp.status_code == 404
+    with pytest.raises(NotFoundError):
+        await reset_book_cover(db_session, 999999, "http://test/x.jpg")
 
 
 @pytest.mark.asyncio

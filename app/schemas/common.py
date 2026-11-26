@@ -13,3 +13,8 @@ class ApiResponse(BaseModel, Generic[T]):
     code: int = 0
     message: str = "success"
     data: T | None = None
+
+
+def ok(data: Any = None, message: str = "success") -> dict:
+    """统一成功响应信封 {code, message, data}。"""
+    return {"code": 0, "message": message, "data": data}
