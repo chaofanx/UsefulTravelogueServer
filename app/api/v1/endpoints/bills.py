@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import require_book_member
 from app.models.user import User
-from app.schemas.common import ok
-from app.schemas.bill import CreateBillRequest, UpdateBillRequest
+from app.schemas.common import ApiResponse, ok
+from app.schemas.bill import BillItem, BillListData, CreateBillRequest, UpdateBillRequest
 from app.services.bill_service import create_bill, delete_bill, get_bills, update_bill
 
 router = APIRouter()
@@ -31,7 +31,7 @@ def _check_vip_bill_features(user: User, remark: str | None, exclude_from_split:
 
 @router.get(
     "/books/{book_id}/bills",
-    response_model=None,
+    response_model=ApiResponse[BillListData],
     summary="获取账单列表",
     description="获取账本下的账单，按日期分组降序排列。支持按日期、分类筛选。",
 )
@@ -51,7 +51,7 @@ async def list_bills(
 
 @router.post(
     "/books/{book_id}/bills",
-    response_model=None,
+    response_model=ApiResponse[BillItem],
     summary="添加账单",
     description="在指定账本中添加一笔账单。后端自动根据分类填充 icon 字段。",
 )
@@ -86,7 +86,7 @@ async def add_bill(
 
 @router.put(
     "/books/{book_id}/bills/{bill_id}",
-    response_model=None,
+    response_model=ApiResponse[BillItem],
     summary="更新账单",
     description="更新指定账单，所有字段可选。",
 )
@@ -122,7 +122,7 @@ async def edit_bill(
 
 @router.delete(
     "/books/{book_id}/bills/{bill_id}",
-    response_model=None,
+    response_model=ApiResponse[None],
     summary="删除账单",
     description="删除指定账单。",
 )

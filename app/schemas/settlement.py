@@ -1,5 +1,7 @@
 """分账相关请求/响应模型。"""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -54,3 +56,23 @@ class CreateSettlementRecordRequest(BaseModel):
     from_member_id: int
     to_member_id: int
     amount: float = Field(..., gt=0, description="已转账金额，正数")
+
+
+class SettlementRecordItem(BaseModel):
+    """单条结算记录。"""
+
+    id: int
+    from_member_id: int
+    to_member_id: int
+    from_nickname: str
+    to_nickname: str
+    amount: float
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class SettlementRecordListData(BaseModel):
+    """结算记录列表响应数据。"""
+
+    records: list[SettlementRecordItem]

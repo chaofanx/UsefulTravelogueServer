@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.schemas.common import ok
+from app.schemas.common import ApiResponse, ok
+from app.schemas.system import AboutData, CategoriesData, EmojisData, ExchangeRatesData
 from app.utils.constants import CATEGORY_EMOJI_MAP
 from app.services.exchange_rate_service import get_rates_payload
 from app.services.system_service import get_about_info, get_other_emojis
@@ -15,7 +16,7 @@ router = APIRouter()
 
 @router.get(
     "/system/about",
-    response_model=None,
+    response_model=ApiResponse[AboutData],
     summary="获取关于信息",
     description="个人中心「关于」弹窗内容，可在管理后台编辑。",
 )
@@ -27,7 +28,7 @@ async def about(db: AsyncSession = Depends(get_db)):
 
 @router.get(
     "/system/emojis",
-    response_model=None,
+    response_model=ApiResponse[EmojisData],
     summary="获取其他分类可选 emoji",
     description="「其他」分类记账时可更换的 emoji 图标列表，可在管理后台配置。",
 )
@@ -39,7 +40,7 @@ async def other_emojis(db: AsyncSession = Depends(get_db)):
 
 @router.get(
     "/system/categories",
-    response_model=None,
+    response_model=ApiResponse[CategoriesData],
     summary="获取账单分类列表",
     description="记账表单的分类及展示 emoji，顺序即展示顺序。分类名与账单 category 字段一致。",
 )
@@ -52,7 +53,7 @@ async def categories():
 
 @router.get(
     "/system/exchange-rates",
-    response_model=None,
+    response_model=ApiResponse[ExchangeRatesData],
     summary="获取币种与汇率",
     description="可记账币种及其折合人民币的汇率（后端缓存，每天更新）。账单金额以人民币入账，汇率仅用于折算预览。",
 )

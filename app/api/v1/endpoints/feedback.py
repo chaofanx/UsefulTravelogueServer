@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
-from app.schemas.common import ok
-from app.schemas.feedback import CreateFeedbackRequest
+from app.schemas.common import ApiResponse, ok
+from app.schemas.feedback import CreateFeedbackRequest, FeedbackResponse
 from app.services.feedback_service import create_feedback
 
 router = APIRouter()
@@ -15,7 +15,7 @@ router = APIRouter()
 
 @router.post(
     "/feedback",
-    response_model=None,
+    response_model=ApiResponse[FeedbackResponse],
     summary="提交反馈",
     description="用户提交使用反馈或建议。",
 )

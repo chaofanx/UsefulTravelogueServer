@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, UploadFile
 
 from app.core.dependencies import get_current_user
 from app.models.user import User
-from app.schemas.common import ok
+from app.schemas.common import ApiResponse, ok
+from app.schemas.system import UploadData
 from app.services.upload_service import save_upload_file
 
 router = APIRouter()
@@ -12,7 +13,7 @@ router = APIRouter()
 
 @router.post(
     "/upload",
-    response_model=None,
+    response_model=ApiResponse[UploadData],
     summary="上传图片",
     description="上传图片文件（用户头像、账本封面等），返回持久化访问路径。multipart 表单字段名为 file。",
 )

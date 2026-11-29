@@ -6,8 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import require_book_member
 from app.models.user import User
-from app.schemas.common import ok
-from app.schemas.schedule import CreateScheduleRequest, UpdateScheduleRequest
+from app.schemas.common import ApiResponse, ok
+from app.schemas.schedule import (
+    CreateScheduleRequest,
+    ScheduleItem,
+    ScheduleListData,
+    UpdateScheduleRequest,
+)
 from app.services.schedule_service import (
     create_schedule,
     delete_schedule,
@@ -20,7 +25,7 @@ router = APIRouter()
 
 @router.get(
     "/books/{book_id}/schedules",
-    response_model=None,
+    response_model=ApiResponse[ScheduleListData],
     summary="获取行程列表",
     description="获取账本下的所有行程，按日期分组降序排列。",
 )
@@ -36,7 +41,7 @@ async def list_schedules(
 
 @router.post(
     "/books/{book_id}/schedules",
-    response_model=None,
+    response_model=ApiResponse[ScheduleItem],
     summary="添加行程",
     description="在指定账本中添加一条行程。contributor 自动取当前用户昵称。",
 )
@@ -65,7 +70,7 @@ async def add_schedule(
 
 @router.put(
     "/books/{book_id}/schedules/{schedule_id}",
-    response_model=None,
+    response_model=ApiResponse[ScheduleItem],
     summary="更新行程",
     description="更新指定行程，所有字段可选。",
 )
@@ -94,7 +99,7 @@ async def edit_schedule(
 
 @router.delete(
     "/books/{book_id}/schedules/{schedule_id}",
-    response_model=None,
+    response_model=ApiResponse[None],
     summary="删除行程",
     description="删除指定行程。",
 )

@@ -6,8 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import require_book_member
 from app.models.user import User
-from app.schemas.common import ok
-from app.schemas.settlement import CreateSettlementRecordRequest
+from app.schemas.common import ApiResponse, ok
+from app.schemas.settlement import (
+    CreateSettlementRecordRequest,
+    SettlementData,
+    SettlementRecordItem,
+    SettlementRecordListData,
+    TeamSettlementData,
+)
 from app.services.settlement_service import (
     create_record,
     delete_record,
@@ -21,7 +27,7 @@ router = APIRouter()
 
 @router.get(
     "/books/{book_id}/settlements",
-    response_model=None,
+    response_model=ApiResponse[SettlementData],
     summary="获取分账方案",
     description="获取账本的分账方案。mode=smart 智能简化分账；mode=traditional 传统逐人分账。",
 )
@@ -38,7 +44,7 @@ async def book_settlements(
 
 @router.get(
     "/books/{book_id}/settlements/team",
-    response_model=None,
+    response_model=ApiResponse[TeamSettlementData],
     summary="获取团队总方案",
     description="获取简化版团队总方案。",
 )
@@ -54,7 +60,7 @@ async def team_settlement(
 
 @router.get(
     "/books/{book_id}/settlements/records",
-    response_model=None,
+    response_model=ApiResponse[SettlementRecordListData],
     summary="结算记录列表",
     description="已确认的转账记录，按时间倒序。",
 )
@@ -69,7 +75,7 @@ async def settlement_records(
 
 @router.post(
     "/books/{book_id}/settlements/records",
-    response_model=None,
+    response_model=ApiResponse[SettlementRecordItem],
     summary="标记已还款",
     description="记录 from 成员已向 to 成员转账，分账方案会相应扣减。",
 )
@@ -93,7 +99,7 @@ async def add_settlement_record(
 
 @router.delete(
     "/books/{book_id}/settlements/records/{record_id}",
-    response_model=None,
+    response_model=ApiResponse[None],
     summary="撤销已还款",
     description="删除一条结算记录。",
 )

@@ -11,8 +11,14 @@ from app.core.dependencies import (
     require_book_member,
 )
 from app.models.user import User
-from app.schemas.book import CreateBookRequest, UpdateBookAliasesRequest, UpdateBookRequest
-from app.schemas.common import ok
+from app.schemas.book import (
+    BookDetail,
+    BookListData,
+    CreateBookRequest,
+    UpdateBookAliasesRequest,
+    UpdateBookRequest,
+)
+from app.schemas.common import ApiResponse, ok
 from app.services import cover_service
 from app.services.book_service import (
     create_book,
@@ -28,7 +34,7 @@ router = APIRouter()
 
 @router.get(
     "/books",
-    response_model=None,
+    response_model=ApiResponse[BookListData],
     summary="获取账本列表",
     description="获取当前用户所属的所有账本，按更新时间降序排列。",
 )
@@ -43,7 +49,7 @@ async def list_books(
 
 @router.post(
     "/books",
-    response_model=None,
+    response_model=ApiResponse[BookDetail],
     summary="创建账本",
     description="创建新账本，自动将创建者设为第一个成员。",
 )
@@ -77,7 +83,7 @@ async def create_book_endpoint(
 
 @router.get(
     "/books/{book_id}",
-    response_model=None,
+    response_model=ApiResponse[BookDetail],
     summary="获取账本详情",
     description="成员获取账本完整信息（含成员列表）。非成员（如被邀请者）仅返回基本信息，用于邀请落地页。",
 )
@@ -99,7 +105,7 @@ async def get_book(
 
 @router.put(
     "/books/{book_id}",
-    response_model=None,
+    response_model=ApiResponse[BookDetail],
     summary="更新账本",
     description="更新账本名称、封面、底色或旅行范围。历史账本（无旅行范围）必须同时补填开始/结束日期。",
 )
@@ -124,7 +130,7 @@ async def update_book_endpoint(
 
 @router.put(
     "/books/{book_id}/aliases",
-    response_model=None,
+    response_model=ApiResponse[BookDetail],
     summary="更新成员别名",
     description="更新账本中成员的别名映射。仅创建者可操作。",
 )
@@ -141,7 +147,7 @@ async def update_aliases(
 
 @router.delete(
     "/books/{book_id}",
-    response_model=None,
+    response_model=ApiResponse[None],
     summary="解散账本",
     description="删除账本及级联删除其下所有账单、行程、分账数据。仅创建者可操作。",
 )

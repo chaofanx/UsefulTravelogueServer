@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import require_book_member
 from app.models.user import User
-from app.schemas.common import ok
+from app.schemas.common import ApiResponse, ok
+from app.schemas.statistics import StatisticsData
 from app.services.statistics_service import get_statistics
 
 router = APIRouter()
@@ -14,7 +15,7 @@ router = APIRouter()
 
 @router.get(
     "/books/{book_id}/statistics",
-    response_model=None,
+    response_model=ApiResponse[StatisticsData],
     summary="获取支出统计",
     description="获取账本的支出统计，包含分类汇总与成员分摊数据。",
 )

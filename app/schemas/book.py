@@ -11,6 +11,7 @@ class MemberInfo(BaseModel):
     """成员简要信息。"""
 
     id: int
+    user_id: int | None = None
     nickname: str
     avatar: str | None = ""
     avatar_color: str | None = ""
@@ -44,6 +45,7 @@ class BookListItem(BaseModel):
     """账本列表项。"""
 
     id: int
+    creator_id: int
     title: str
     cover: str | None = ""
     cover_color: str | None = "#4A90D9"
