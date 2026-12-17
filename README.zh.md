@@ -1,0 +1,190 @@
+# 好用旅记 — 后端服务
+
+[English](README.md) | 简体中文
+
+好用旅记（Useful Travelogue）多人出行记账与分账小程序的后端 API 服务。
+
+## 相关仓库
+
+- **小程序前端：** https://github.com/chaofanx/UsefulTravelogue
+- **后端 API 服务：** https://github.com/chaofanx/UsefulTravelogueServer
+
+## 技术栈
+
+- **Python** 3.12+（开发环境 3.14）
+- **FastAPI** 0.136.3 — 异步 Web 框架
+- **SQLAlchemy** 2.0.50 — 异步 ORM（MySQL 驱动 `asyncmy`）
+- **MySQL** 9.0 — 数据库
+- **Alembic** 1.18.4 — 数据库迁移
+- **JWT**（`python-jose`）— 认证授权
+- **SQLAdmin** — 管理后台，挂载在 `/admin`
+- **openpyxl** — Excel 导出
+
+## 快速开始
+
+### 1. 克隆项目
+
+```bash
+git clone https://github.com/chaofanx/UsefulTravelogueServer.git
+cd UsefulTravelogueServer
+```
+
+### 2. 安装依赖
+
+项目使用 [uv](https://docs.astral.sh/uv/) 管理依赖：
+
+```bash
+uv sync
+# 安装测试依赖：
+uv sync --extra dev
+```
+
+### 3. 配置环境变量
+
+```bash
+cp .env.example .env
+```
+
+编辑 `.env`，填写数据库连接、微信 AppID/Secret、`SECRET_KEY`、`JWT_SECRET_KEY` 及管理后台账号密码等。
+
+### 4. 启动 MySQL（使用 Docker）
+
+```bash
+docker compose up -d mysql
+```
+
+### 5. 执行数据库迁移
+
+```bash
+uv run alembic upgrade head
+```
+
+### 6. 启动开发服务器
+
+```bash
+uv run uvicorn app.main:app --reload
+```
+
+访问接口文档：
+
+- Swagger UI: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+- 管理后台: http://localhost:8000/admin
+
+### 7. 生产部署
+
+```bash
+gunicorn -k uvicorn.workers.UvicornWorker -w 4 -b 0.0.0.0:8000 app.main:app
+```
+
+或使用 Docker Compose 一键部署：
+
+```bash
+docker compose up -d
+```
+
+## 项目结构
+
+```
+├── app/
+│   ├── main.py                 # FastAPI 应用入口
+│   ├── core/                   # 核心模块
+│   │   ├── config.py           # 配置类 (pydantic-settings)
+│   │   ├── database.py         # 数据库引擎与 Base
+│   │   ├── security.py         # JWT 与密码哈希
+│   │   ├── dependencies.py     # 通用依赖 (get_current_user、账本级权限校验)
+│   │   └── exceptions.py       # 业务异常
+│   ├── models/                 # SQLAlchemy ORM 模型
+│   │   ├── user.py
+│   │   ├── book.py
+│   │   ├── bill.py
+│   │   ├── schedule.py
+│   │   ├── member.py
+│   │   ├── feedback.py
+│   │   ├── settlement_record.py
+│   │   └── system_config.py
+│   ├── schemas/                # Pydantic 请求/响应模型
+│   ├── api/v1/                 # API v1 路由
+│   │   └── endpoints/          # 各模块接口实现
+│   ├── services/               # 业务逻辑层
+│   ├── admin/                  # SQLAdmin 管理后台
+│   └── utils/                  # 工具函数与常量
+├── migrations/                 # Alembic 迁移
+├── tests/                      # pytest 测试
+├── docker-compose.yml          # Docker 服务编排
+├── Dockerfile                  # 多阶段构建
+├── alembic.ini                 # Alembic 配置
+└── pyproject.toml              # 项目依赖
+```
+
+## API 概览
+
+所有接口前缀 `/api/v1`，响应统一为 `{code, message, data}` 结构。除登录接口外，其余接口需要 `Authorization: Bearer <token>` 认证。
+
+| 模块 | 端点 | 说明 |
+|------|------|------|
+| 用户 | `POST /user/login` | 微信登录 |
+| 用户 | `GET /user/profile` | 获取用户信息 |
+| 用户 | `PUT /user/profile` | 更新用户信息 |
+| 账本 | `GET /books` | 账本列表 |
+| 账本 | `POST /books` | 创建账本 |
+| 账本 | `GET /books/{id}` | 账本详情 |
+| 账本 | `PUT /books/{id}` | 更新账本 |
+| 账本 | `PUT /books/{id}/aliases` | 更新成员别名 |
+| 账本 | `DELETE /books/{id}` | 解散账本 |
+| 账单 | `GET /books/{id}/bills` | 账单列表 |
+| 账单 | `POST /books/{id}/bills` | 添加账单 |
+| 账单 | `PUT /books/{id}/bills/{bill_id}` | 更新账单 |
+| 账单 | `DELETE /books/{id}/bills/{bill_id}` | 删除账单 |
+| 行程 | `GET /books/{id}/schedules` | 行程列表 |
+| 行程 | `POST /books/{id}/schedules` | 添加行程 |
+| 行程 | `PUT /books/{id}/schedules/{schedule_id}` | 更新行程 |
+| 行程 | `DELETE /books/{id}/schedules/{schedule_id}` | 删除行程 |
+| 成员 | `POST /books/{id}/members` | 添加成员 |
+| 成员 | `POST /books/{id}/join` | 通过邀请加入账本 |
+| 成员 | `DELETE /books/{id}/members/{member_id}` | 移除成员 |
+| 统计 | `GET /books/{id}/statistics` | 支出统计 |
+| 分账 | `GET /books/{id}/settlements` | 分账方案 |
+| 分账 | `GET /books/{id}/settlements/team` | 团队总方案 |
+| 分账 | `GET /books/{id}/settlements/records` | 已还款（结算）记录列表 |
+| 分账 | `POST /books/{id}/settlements/records` | 新增结算记录 |
+| 分账 | `DELETE /books/{id}/settlements/records/{record_id}` | 删除结算记录 |
+| 导出 | `GET /books/{id}/export` | 导出 Excel |
+| 反馈 | `POST /feedback` | 提交意见反馈 |
+| 系统 | `GET /system/about` | 关于信息 |
+| 系统 | `GET /system/emojis` | 「其他」分类可选 emoji 列表 |
+| 系统 | `GET /system/categories` | 账单分类列表 |
+| 系统 | `GET /system/exchange-rates` | 币种与人民币汇率 |
+| 上传 | `POST /upload` | 上传图片（头像/封面），返回 `/uploads/...` 相对路径，由 StaticFiles 提供访问 |
+
+## 开发说明
+
+### 测试
+
+```bash
+pytest
+```
+
+测试使用 SQLite（`test.db`）而非 MySQL，通过 `Base.metadata.create_all` 建表，不会执行 Alembic 迁移。
+
+### 微信登录
+
+开发环境下未配置微信 `WECHAT_APP_ID` 时，会使用 `dev_openid_{code}` 作为 openid 进行本地测试。生产环境需在 `.env` 中配置 `WECHAT_APP_ID` 和 `WECHAT_APP_SECRET`。
+
+### 数据库迁移
+
+```bash
+# 生成新迁移（模型变更后）
+alembic revision --autogenerate -m "描述变更"
+
+# 执行迁移
+alembic upgrade head
+
+# 回滚一个版本
+alembic downgrade -1
+```
+
+### 分账算法
+
+- **smart 模式**：计算各成员净余额，贪心匹配以最小化转账链路
+- **traditional 模式**：每笔账单按人数均分，逐人列出转账关系

@@ -1,154 +1,190 @@
-# 好用旅记 — 后端服务
+# Useful Travelogue — Backend Server
 
-多人出行记账与分账小程序的后端 API 服务。
+English | [简体中文](README.zh.md)
 
-## 技术栈
+Backend API service for Useful Travelogue (好用旅记), a WeChat Mini Program for group travel expense tracking and bill splitting.
 
-- **Python** 3.12+
-- **FastAPI** 0.115.0 — 异步 Web 框架
-- **SQLAlchemy** 2.0.32 — 异步 ORM
-- **MySQL** 9.0 — 数据库
-- **Alembic** 1.13.0 — 数据库迁移
-- **JWT** (python-jose) — 认证授权
-- **openpyxl** — Excel 导出
+## Related Repositories
 
-## 快速开始
+- **Mini Program (frontend):** https://github.com/chaofanx/UsefulTravelogue
+- **Backend API server:** https://github.com/chaofanx/UsefulTravelogueServer
 
-### 1. 克隆项目
+## Tech Stack
+
+- **Python** 3.12+ (developed on 3.14)
+- **FastAPI** 0.136.3 — async web framework
+- **SQLAlchemy** 2.0.50 — async ORM (`asyncmy` driver for MySQL)
+- **MySQL** 9.0 — database
+- **Alembic** 1.18.4 — database migrations
+- **JWT** (`python-jose`) — authentication and authorization
+- **SQLAdmin** — admin panel mounted at `/admin`
+- **openpyxl** — Excel export
+
+## Quick Start
+
+### 1. Clone the repository
 
 ```bash
+git clone https://github.com/chaofanx/UsefulTravelogueServer.git
 cd UsefulTravelogueServer
 ```
 
-### 2. 创建虚拟环境并安装依赖
+### 2. Install dependencies
 
-使用 uv：
+The project uses [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv pip install -r pyproject.toml
+uv sync
+# Include test dependencies:
+uv sync --extra dev
 ```
 
-### 3. 配置环境变量
+### 3. Configure environment variables
 
 ```bash
 cp .env.example .env
-# 编辑 .env 文件，填写数据库连接、微信 AppID 等
 ```
 
-### 4. 启动 MySQL（使用 Docker）
+Edit `.env` and fill in the database URL, WeChat AppID/Secret, `SECRET_KEY`, `JWT_SECRET_KEY`, and admin credentials.
+
+### 4. Start MySQL (Docker)
 
 ```bash
-docker-compose up -d mysql
+docker compose up -d mysql
 ```
 
-### 5. 执行数据库迁移
+### 5. Run database migrations
 
 ```bash
-alembic upgrade head
+uv run alembic upgrade head
 ```
 
-### 6. 启动开发服务器
+### 6. Start the development server
 
 ```bash
-uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload
 ```
 
-访问 API 文档：
+API documentation:
 
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
+- Admin panel: http://localhost:8000/admin
 
-### 7. 生产部署
+### 7. Production deployment
 
 ```bash
 gunicorn -k uvicorn.workers.UvicornWorker -w 4 -b 0.0.0.0:8000 app.main:app
 ```
 
-或使用 Docker Compose 一键部署：
+Or deploy everything with Docker Compose:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
-## 项目结构
+## Project Structure
 
 ```
 ├── app/
-│   ├── main.py                 # FastAPI 应用入口
-│   ├── core/                   # 核心模块
-│   │   ├── config.py           # 配置类 (pydantic-settings)
-│   │   ├── database.py         # 数据库引擎与 Base
-│   │   ├── security.py         # JWT 与密码哈希
-│   │   └── dependencies.py     # 通用依赖 (get_current_user)
-│   ├── models/                 # SQLAlchemy ORM 模型
+│   ├── main.py                 # FastAPI application entry
+│   ├── core/                   # Core modules
+│   │   ├── config.py           # Settings (pydantic-settings)
+│   │   ├── database.py         # Database engine and Base
+│   │   ├── security.py         # JWT and password hashing
+│   │   ├── dependencies.py     # Shared dependencies (get_current_user, book-level auth)
+│   │   └── exceptions.py       # Business exceptions
+│   ├── models/                 # SQLAlchemy ORM models
 │   │   ├── user.py
 │   │   ├── book.py
 │   │   ├── bill.py
 │   │   ├── schedule.py
-│   │   └── member.py
-│   ├── schemas/                # Pydantic 请求/响应模型
-│   ├── api/v1/                 # API v1 路由
-│   │   └── endpoints/          # 各模块接口实现
-│   ├── services/               # 业务逻辑层
-│   └── utils/                  # 工具函数与常量
-├── migrations/                 # Alembic 迁移
-├── docker-compose.yml          # Docker 服务编排
-├── Dockerfile                  # 多阶段构建
-├── alembic.ini                 # Alembic 配置
-└── pyproject.toml              # 项目依赖
+│   │   ├── member.py
+│   │   ├── feedback.py
+│   │   ├── settlement_record.py
+│   │   └── system_config.py
+│   ├── schemas/                # Pydantic request/response models
+│   ├── api/v1/                 # API v1 routes
+│   │   └── endpoints/          # Endpoint implementations
+│   ├── services/               # Business logic layer
+│   ├── admin/                  # SQLAdmin admin panel
+│   └── utils/                  # Utilities and constants
+├── migrations/                 # Alembic migrations
+├── tests/                      # pytest test suite
+├── docker-compose.yml          # Docker Compose services
+├── Dockerfile                  # Multi-stage build
+├── alembic.ini                 # Alembic configuration
+└── pyproject.toml              # Project dependencies
 ```
 
-## API 概览
+## API Overview
 
-所有接口前缀 `/api/v1`，需要 `Authorization: Bearer <token>` 认证。
+All endpoints are prefixed with `/api/v1`. Responses use a `{code, message, data}` envelope. Except for login, endpoints require `Authorization: Bearer <token>`.
 
-| 模块 | 端点 | 说明 |
-|------|------|------|
-| 用户 | `POST /user/login` | 微信登录 |
-| 用户 | `GET /user/profile` | 获取用户信息 |
-| 用户 | `PUT /user/profile` | 更新用户信息 |
-| 账本 | `GET /books` | 账本列表 |
-| 账本 | `POST /books` | 创建账本 |
-| 账本 | `GET /books/:id` | 账本详情 |
-| 账本 | `PUT /books/:id` | 更新账本 |
-| 账本 | `DELETE /books/:id` | 解散账本 |
-| 账单 | `GET /books/:id/bills` | 账单列表 |
-| 账单 | `POST /books/:id/bills` | 添加账单 |
-| 账单 | `PUT /books/:id/bills/:bid` | 更新账单 |
-| 账单 | `DELETE /books/:id/bills/:bid` | 删除账单 |
-| 行程 | `GET /books/:id/schedules` | 行程列表 |
-| 行程 | `POST /books/:id/schedules` | 添加行程 |
-| 行程 | `PUT /books/:id/schedules/:sid` | 更新行程 |
-| 行程 | `DELETE /books/:id/schedules/:sid` | 删除行程 |
-| 成员 | `POST /books/:id/members` | 添加成员 |
-| 成员 | `DELETE /books/:id/members/:mid` | 移除成员 |
-| 统计 | `GET /books/:id/statistics` | 支出统计 |
-| 分账 | `GET /books/:id/settlements` | 分账方案 |
-| 分账 | `GET /books/:id/settlements/team` | 团队总方案 |
-| 导出 | `GET /books/:id/export` | 导出 Excel |
-| 上传 | `POST /upload` | 上传图片（头像/封面），返回 `/uploads/...` 相对路径，由 StaticFiles 提供访问 |
+| Module | Endpoint | Description |
+|--------|----------|-------------|
+| User | `POST /user/login` | WeChat login |
+| User | `GET /user/profile` | Get user profile |
+| User | `PUT /user/profile` | Update user profile |
+| Books | `GET /books` | List books |
+| Books | `POST /books` | Create a book |
+| Books | `GET /books/{id}` | Get book details |
+| Books | `PUT /books/{id}` | Update a book |
+| Books | `PUT /books/{id}/aliases` | Update member aliases |
+| Books | `DELETE /books/{id}` | Dissolve a book |
+| Bills | `GET /books/{id}/bills` | List bills |
+| Bills | `POST /books/{id}/bills` | Create a bill |
+| Bills | `PUT /books/{id}/bills/{bill_id}` | Update a bill |
+| Bills | `DELETE /books/{id}/bills/{bill_id}` | Delete a bill |
+| Schedules | `GET /books/{id}/schedules` | List schedules |
+| Schedules | `POST /books/{id}/schedules` | Create a schedule |
+| Schedules | `PUT /books/{id}/schedules/{schedule_id}` | Update a schedule |
+| Schedules | `DELETE /books/{id}/schedules/{schedule_id}` | Delete a schedule |
+| Members | `POST /books/{id}/members` | Add a member |
+| Members | `POST /books/{id}/join` | Join a book (invite flow) |
+| Members | `DELETE /books/{id}/members/{member_id}` | Remove a member |
+| Statistics | `GET /books/{id}/statistics` | Expense statistics |
+| Settlements | `GET /books/{id}/settlements` | Settlement plan |
+| Settlements | `GET /books/{id}/settlements/team` | Team settlement plan |
+| Settlements | `GET /books/{id}/settlements/records` | List settlement records |
+| Settlements | `POST /books/{id}/settlements/records` | Create a settlement record |
+| Settlements | `DELETE /books/{id}/settlements/records/{record_id}` | Delete a settlement record |
+| Export | `GET /books/{id}/export` | Export to Excel |
+| Feedback | `POST /feedback` | Submit feedback |
+| System | `GET /system/about` | About info |
+| System | `GET /system/emojis` | Emoji options for the "Other" category |
+| System | `GET /system/categories` | Bill categories |
+| System | `GET /system/exchange-rates` | Currencies and CNY exchange rates |
+| Upload | `POST /upload` | Upload an image (avatar/cover), returns a relative `/uploads/...` path served by StaticFiles |
 
-## 开发说明
+## Development Notes
 
-### 微信登录
-
-开发环境下未配置微信 AppID 时，会使用 `dev_openid_{code}` 作为 openid 进行本地测试。
-生产环境需在 `.env` 中配置 `WECHAT_APP_ID` 和 `WECHAT_APP_SECRET`。
-
-### 数据库迁移
+### Testing
 
 ```bash
-# 生成新迁移（模型变更后）
-alembic revision --autogenerate -m "描述变更"
+pytest
+```
 
-# 执行迁移
+Tests run against SQLite (`test.db`) rather than MySQL and build the schema with `Base.metadata.create_all`, so Alembic migrations are not exercised by tests.
+
+### WeChat Login
+
+In development, when `WECHAT_APP_ID` is not configured, `dev_openid_{code}` is used as the openid for local testing. For production, set `WECHAT_APP_ID` and `WECHAT_APP_SECRET` in `.env`.
+
+### Database Migrations
+
+```bash
+# Generate a new migration (after model changes)
+alembic revision --autogenerate -m "description"
+
+# Apply migrations
 alembic upgrade head
 
-# 回滚一个版本
+# Roll back one revision
 alembic downgrade -1
 ```
 
-### 分账算法
+### Settlement Algorithms
 
-- **smart 模式**：计算各成员净余额，贪心匹配最小化转账链路
-- **traditional 模式**：每笔账单按人数均分，逐人列出转账关系
+- **smart mode**: computes each member's net balance and greedily matches transfers to minimize the number of transactions
+- **traditional mode**: splits each bill equally among participants and lists transfers per person
