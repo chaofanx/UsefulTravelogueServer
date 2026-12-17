@@ -2,6 +2,8 @@
 
 English | [简体中文](README.zh.md)
 
+![Useful Travelogue Banner](./docs/images/hero.jpg)
+
 Backend API service for Useful Travelogue (好用旅记), a WeChat Mini Program for group travel expense tracking and bill splitting.
 
 ## Related Repositories

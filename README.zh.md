@@ -2,6 +2,8 @@
 
 [English](README.md) | 简体中文
 
+![好用旅记封面横幅](./docs/images/hero.jpg)
+
 好用旅记（Useful Travelogue）多人出行记账与分账小程序的后端 API 服务。
 
 ## 相关仓库
@@ -21,6 +23,8 @@
 - **openpyxl** — Excel 导出
 
 ## 快速开始
+
+![好用旅记全链路部署架构与上线拓扑](./docs/images/deployment.png)
 
 ### 1. 克隆项目
 
@@ -84,6 +88,8 @@ docker compose up -d
 ```
 
 ## 项目结构
+
+![好用旅记后端分层架构与智能分账原理](./docs/images/architecture.png)
 
 ```
 ├── app/
