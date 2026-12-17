@@ -24,6 +24,25 @@ Backend API service for Useful Travelogue (好用旅记), a WeChat Mini Program 
 
 ## Quick Start
 
+```mermaid
+flowchart TB
+  MP["WeChat Mini Program (UsefulTravelogue)<br/>Skyline + TDesign · utils/env.js · AppID"]
+
+  subgraph Stack["Docker Compose Stack (UsefulTravelogueServer)"]
+    App["app container (:8000)<br/>FastAPI + Uvicorn · Alembic Migrations"]
+    MySQL[("mysql container<br/>MySQL 9.0")]
+    Vol["Docker Volumes<br/>MySQL Data + Uploaded Files"]
+  end
+
+  WX["WeChat Open Platform<br/>WECHAT_APP_ID / SECRET<br/>(Dev OpenID fallback locally)"]
+
+  MP -->|"HTTPS · /api/v1 (Bearer JWT)"| App
+  App -->|"SQLAlchemy AsyncIO"| MySQL
+  App -->|"Code Verification"| WX
+  MySQL --- Vol
+  App --- Vol
+```
+
 ### 1. Clone the repository
 
 ```bash
@@ -86,6 +105,31 @@ docker compose up -d
 ```
 
 ## Project Structure
+
+```mermaid
+flowchart TB
+  subgraph Client["Clients"]
+    MP["WeChat Mini Program<br/>Bearer JWT · /api/v1"]
+    Doc["Swagger / ReDoc · SQLAdmin (/admin)"]
+  end
+
+  subgraph App["FastAPI Async Layered Architecture"]
+    API["API Routes & Validation<br/>app/api/v1/endpoints · schemas (Pydantic)"]
+    Svc["Business Logic & Core<br/>app/services · core (JWT / Config / Auth)"]
+    ORM["Data Access Layer (models)<br/>SQLAlchemy AsyncIO + asyncmy"]
+  end
+
+  subgraph Data["Persistence & Export"]
+    DB[("MySQL 9.0<br/>Alembic Migrations")]
+    File["Excel Export (openpyxl)<br/>StaticFiles (/uploads)"]
+  end
+
+  Client --> API
+  API --> Svc
+  Svc --> ORM
+  Svc --> File
+  ORM -->|"Auto commit / rollback"| DB
+```
 
 ```
 ├── app/
@@ -187,6 +231,21 @@ alembic downgrade -1
 ```
 
 ### Settlement Algorithms
+
+```mermaid
+flowchart TB
+  subgraph Trad["traditional mode (4 transfers)"]
+    T_B["Bob"] -->|"Meal 100"| T_A["Alice"]
+    T_C["Carol"] -->|"Meal 100"| T_A
+    T_A -->|"Ticket 50"| T_B
+    T_C -->|"Ticket 50"| T_B
+  end
+
+  subgraph Smart["smart mode (1 minimal transfer)"]
+    S_C["Carol<br/>Net -150"] -->|"Optimal Match 150"| S_A["Alice<br/>Net +150"]
+    S_B["Bob<br/>Net 0 (Settled)"]
+  end
+```
 
 - **smart mode**: computes each member's net balance and greedily matches transfers to minimize the number of transactions
 - **traditional mode**: splits each bill equally among participants and lists transfers per person

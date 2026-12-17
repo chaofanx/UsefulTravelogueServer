@@ -24,7 +24,24 @@
 
 ## 快速开始
 
-![好用旅记全链路部署架构与上线拓扑](./docs/images/deployment.png)
+```mermaid
+flowchart TB
+  MP["微信小程序端 (UsefulTravelogue)<br/>Skyline + TDesign · utils/env.js · AppID"]
+
+  subgraph Stack["Docker Compose 服务端部署栈 (UsefulTravelogueServer)"]
+    App["app 容器 (:8000)<br/>FastAPI + Uvicorn · Alembic 迁移"]
+    MySQL[("mysql 容器<br/>MySQL 9.0")]
+    Vol["Docker Volumes 持久化<br/>MySQL 数据卷 + 上传文件目录"]
+  end
+
+  WX["微信开放平台<br/>WECHAT_APP_ID / SECRET<br/>（本地缺省降级为开发 OpenID）"]
+
+  MP -->|"HTTPS · /api/v1 (Bearer JWT)"| App
+  App -->|"SQLAlchemy AsyncIO"| MySQL
+  App -->|"登录 code 校验"| WX
+  MySQL --- Vol
+  App --- Vol
+```
 
 ### 1. 克隆项目
 
@@ -89,7 +106,30 @@ docker compose up -d
 
 ## 项目结构
 
-![好用旅记后端分层架构与智能分账原理](./docs/images/architecture.png)
+```mermaid
+flowchart TB
+  subgraph Client["调用方"]
+    MP["微信小程序端<br/>Bearer JWT · /api/v1"]
+    Doc["Swagger / ReDoc · SQLAdmin (/admin)"]
+  end
+
+  subgraph App["FastAPI 异步分层服务 (UsefulTravelogueServer)"]
+    API["接口路由与校验<br/>app/api/v1/endpoints · schemas (Pydantic)"]
+    Svc["业务逻辑与核心层<br/>app/services · core (JWT / 配置 / 依赖)"]
+    ORM["数据访问层 (models)<br/>SQLAlchemy AsyncIO + asyncmy"]
+  end
+
+  subgraph Data["持久化与导出"]
+    DB[("MySQL 9.0<br/>Alembic 数据库迁移")]
+    File["Excel 导出 (openpyxl)<br/>头像与封面上传 (/uploads)"]
+  end
+
+  Client --> API
+  API --> Svc
+  Svc --> ORM
+  Svc --> File
+  ORM -->|"成功自动 commit / 异常自动 rollback"| DB
+```
 
 ```
 ├── app/
@@ -191,6 +231,21 @@ alembic downgrade -1
 ```
 
 ### 分账算法
+
+```mermaid
+flowchart TB
+  subgraph Trad["traditional 逐笔均分（共 4 笔转账）"]
+    T_B["小红"] -->|"餐费 ¥100"| T_A["小明"]
+    T_C["小刚"] -->|"餐费 ¥100"| T_A
+    T_A -->|"门票 ¥50"| T_B
+    T_C -->|"门票 ¥50"| T_B
+  end
+
+  subgraph Smart["smart 净余额智能结算（仅 1 笔转账）"]
+    S_C["小刚<br/>净余额 -¥150"] -->|"最优匹配 ¥150"| S_A["小明<br/>净余额 +¥150"]
+    S_B["小红<br/>净余额 ¥0（已结平）"]
+  end
+```
 
 - **smart 模式**：计算各成员净余额，贪心匹配以最小化转账链路
 - **traditional 模式**：每笔账单按人数均分，逐人列出转账关系
