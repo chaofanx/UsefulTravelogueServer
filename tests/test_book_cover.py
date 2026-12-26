@@ -112,11 +112,11 @@ async def test_fetch_random_landscape_cover_saves_file(tmp_path, monkeypatch):
     """下载成功时图片写入上传目录并返回相对路径。"""
     monkeypatch.setattr(settings, "UAPI_TOKEN", "fake-token")
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
-    monkeypatch.setattr(
-        cover_service,
-        "_download_random_landscape",
-        lambda: (b"\xff\xd8fake-jpeg-bytes", ".jpg"),
-    )
+
+    async def _fake_download():
+        return (b"\xff\xd8fake-jpeg-bytes", ".jpg")
+
+    monkeypatch.setattr(cover_service, "_download_random_landscape", _fake_download)
 
     rel_path = await _real_fetch()
     assert rel_path.startswith("/uploads/")
@@ -130,7 +130,7 @@ async def test_fetch_random_landscape_cover_download_failure(monkeypatch):
     """下载抛异常时返回空字符串（静默降级）。"""
     monkeypatch.setattr(settings, "UAPI_TOKEN", "fake-token")
 
-    def _boom():
+    async def _boom():
         raise RuntimeError("network down")
 
     monkeypatch.setattr(cover_service, "_download_random_landscape", _boom)

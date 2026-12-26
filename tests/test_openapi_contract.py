@@ -32,12 +32,28 @@ def test_book_schemas_expose_expected_fields():
     schemas = spec["components"]["schemas"]
 
     book_detail_props = schemas["BookDetail"]["properties"]
-    for field in ("creator_id", "start_date", "end_date", "ended", "members"):
+    for field in (
+        "creator_id", "invite_code", "start_date", "end_date", "ended",
+        "total_amount", "members", "claimable_members",
+        "base_currency", "budget", "is_locked", "custom_categories",
+    ):
         assert field in book_detail_props, f"BookDetail 缺少字段 {field}"
 
+    stats_props = schemas["StatisticsData"]["properties"]
+    for field in ("daily_stats", "budget", "budget_used_percent", "daily_average", "pool_balance"):
+        assert field in stats_props, f"StatisticsData 缺少字段 {field}"
+
+    user_stats_props = schemas["UserStatisticsData"]["properties"]
+    for field in ("book_count", "total_days", "total_paid", "total_should_pay", "bill_count", "categories", "yearly_stats"):
+        assert field in user_stats_props, f"UserStatisticsData 缺少字段 {field}"
+
     book_item_props = schemas["BookListItem"]["properties"]
-    for field in ("creator_id", "start_date", "end_date", "ended"):
+    for field in ("creator_id", "invite_code", "start_date", "end_date", "ended", "total_amount"):
         assert field in book_item_props, f"BookListItem 缺少字段 {field}"
+
+    bill_list_props = schemas["BillListData"]["properties"]
+    for field in ("total", "page", "size", "has_more"):
+        assert field in bill_list_props, f"BillListData 缺少字段 {field}"
 
     member_info_props = schemas["MemberInfo"]["properties"]
     assert "user_id" in member_info_props, "MemberInfo 缺少字段 user_id"

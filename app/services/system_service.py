@@ -11,6 +11,7 @@ from app.models.system_config import SystemConfig
 # 配置 key 常量
 KEY_ABOUT = "about_info"
 KEY_OTHER_EMOJIS = "other_emojis"
+KEY_EXCHANGE_RATES = "exchange_rates_snapshot"
 
 DEFAULT_ABOUT = (
     "好用旅记是一款简单好用的多人旅行记账工具。\n"

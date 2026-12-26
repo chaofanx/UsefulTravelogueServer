@@ -64,7 +64,11 @@ async def is_book_member(db: AsyncSession, book_id: int, user: User) -> bool:
     row = (
         await db.execute(
             select(BookMember.id)
-            .where(BookMember.book_id == book_id, BookMember.user_id == user.id)
+            .where(
+                BookMember.book_id == book_id,
+                BookMember.user_id == user.id,
+                BookMember.is_active.is_(True),
+            )
             .limit(1)
         )
     ).first()

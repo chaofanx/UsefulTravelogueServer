@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "UsefulTravelogue"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
+    CORS_ALLOW_ORIGINS: str = ""
+    RATE_LIMIT_ENABLED: bool = True
 
     # ---- 数据库 ----
     DATABASE_URL: str = "mysql+asyncmy://travelogue:travelogue123@localhost:3306/travelogue_db"
@@ -46,6 +48,19 @@ class Settings(BaseSettings):
 
     # ---- 站点对外地址（拼接封面等绝对 URL，为空时回退 request.base_url）----
     PUBLIC_BASE_URL: str = ""
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ALLOW_ORIGINS.split(",") if o.strip()]
+
+    def validate_production_secrets(self) -> None:
+        """非 DEBUG 模式下阻止使用默认弱密钥启动。"""
+        if self.DEBUG:
+            return
+        if self.JWT_SECRET_KEY == "change-me-to-a-random-jwt-secret-key":
+            raise RuntimeError("生产环境必须配置安全的 JWT_SECRET_KEY")
+        if self.ADMIN_PASSWORD == "admin123":
+            raise RuntimeError("生产环境必须修改默认 ADMIN_PASSWORD")
 
     @property
     def upload_path(self) -> Path:

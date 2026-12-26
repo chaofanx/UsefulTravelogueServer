@@ -104,7 +104,7 @@ class BookAdmin(ModelView, model=Book):
 
     column_list = [Book.id, Book.title, Book.creator, Book.date, Book.created_at]
     column_details_list = [
-        Book.id, Book.title, Book.creator, Book.date, Book.start_date, Book.end_date,
+        Book.id, Book.title, Book.creator, Book.invite_code, Book.date, Book.start_date, Book.end_date,
         Book.cover, Book.cover_color,
         Book.member_aliases, Book.members, Book.created_at, Book.updated_at,
     ]
@@ -112,6 +112,7 @@ class BookAdmin(ModelView, model=Book):
         Book.id: "ID",
         Book.title: "账本名称",
         Book.creator: "创建者",
+        Book.invite_code: "邀请码",
         Book.date: "出行月份",
         Book.start_date: "旅行开始日期",
         Book.end_date: "旅行结束日期",
@@ -157,7 +158,7 @@ class MemberAdmin(ModelView, model=BookMember):
 
     column_list = [
         BookMember.id, BookMember.book, BookMember.nickname,
-        BookMember.user, BookMember.is_creator, BookMember.joined_at,
+        BookMember.user, BookMember.is_creator, BookMember.is_active, BookMember.joined_at,
     ]
     column_labels = {
         BookMember.id: "ID",
@@ -167,6 +168,7 @@ class MemberAdmin(ModelView, model=BookMember):
         BookMember.avatar_color: "头像底色",
         BookMember.user: "关联用户",
         BookMember.is_creator: "创建者",
+        BookMember.is_active: "在账本中",
         BookMember.joined_at: "加入时间",
     }
     column_searchable_list = [BookMember.nickname]

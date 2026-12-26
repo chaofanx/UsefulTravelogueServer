@@ -1,24 +1,11 @@
-"""安全模块 — JWT 创建/验证、密码哈希。"""
+"""安全模块 — JWT 创建/验证（基于 PyJWT）。"""
 
 from datetime import datetime, timedelta, timezone
 
-from jose import JWTError, jwt
-from passlib.context import CryptContext
+import jwt
+from jwt import InvalidTokenError
 
 from app.core.config import settings
-
-# bcrypt 哈希上下文
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """验证明文密码与 bcrypt 哈希值。"""
-    return pwd_context.verify(plain_password, hashed_password)
-
-
-def hash_password(password: str) -> str:
-    """使用 bcrypt 对密码进行哈希。"""
-    return pwd_context.hash(password)
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
@@ -32,11 +19,12 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
         编码后的 JWT 字符串。
     """
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (
+    now = datetime.now(timezone.utc)
+    expire = now + (
         expires_delta
         or timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
+    to_encode.update({"exp": expire, "iat": now})
     return jwt.encode(
         to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM
     )
@@ -53,5 +41,5 @@ def decode_access_token(token: str) -> dict | None:
             token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
         return payload
-    except JWTError:
+    except InvalidTokenError:
         return None

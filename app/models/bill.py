@@ -54,6 +54,19 @@ class Bill(Base):
     exclude_from_split: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("0")
     )
+    split_type: Mapped[str] = mapped_column(
+        String(16), default="equal", server_default=text("'equal'"), nullable=False
+    )
+    split_details: Mapped[dict | None] = mapped_column(
+        JSON(), nullable=True, default=None
+    )
+    receipt_image: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    schedule_id: Mapped[int | None] = mapped_column(
+        BigInteger().with_variant(Integer(), "sqlite"),
+        ForeignKey("schedules.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     member_aliases: Mapped[dict | None] = mapped_column(
         JSON(), nullable=True, default=None
     )

@@ -69,11 +69,11 @@ def bill_payer_id(bill: Bill, name_map: dict[str, int]) -> int | None:
 def bill_participant_ids(
     bill: Bill, members: list[BookMember], name_map: dict[str, int]
 ) -> list[int]:
-    """账单实际分摊人的成员 ID 列表；未指定分摊人时为全员。"""
-    member_ids = [m.id for m in members]
+    """账单实际分摊人的成员 ID 列表；未指定分摊人时为活跃成员（无活跃则回退全员）。"""
+    all_member_ids = {m.id for m in members}
     if bill.split_member_ids:
-        valid = set(member_ids)
-        return [i for i in bill.split_member_ids if i in valid]
+        return [i for i in bill.split_member_ids if i in all_member_ids]
     if bill.split_participants:
         return [name_map[n] for n in bill.split_participants if n in name_map]
-    return member_ids
+    active_ids = [m.id for m in members if m.is_active]
+    return active_ids if active_ids else [m.id for m in members]

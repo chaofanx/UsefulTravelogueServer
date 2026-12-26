@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.statistics import CategoryStat
+
 
 class WechatLoginRequest(BaseModel):
     """微信登录请求体。"""
@@ -52,3 +54,23 @@ class LoginResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: LoginData | None = None
+
+
+class UserYearlyStat(BaseModel):
+    """用户年度出行统计。"""
+
+    year: str
+    book_count: int
+    total_amount: float
+
+
+class UserStatisticsData(BaseModel):
+    """跨账本个人出行与消费统计。"""
+
+    book_count: int = 0
+    total_days: int = 0
+    total_paid: float = 0
+    total_should_pay: float = 0
+    bill_count: int = 0
+    categories: list[CategoryStat] = []
+    yearly_stats: list[UserYearlyStat] = []

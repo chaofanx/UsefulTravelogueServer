@@ -66,11 +66,13 @@ async def test_vip_user_multiple_books(client: AsyncClient, db_session: AsyncSes
 
 @pytest.mark.asyncio
 async def test_bill_vip_features(client: AsyncClient, db_session: AsyncSession):
-    """备注、不计入分账为高级会员功能；其他分类支持自定义 emoji。"""
+    """不计入分账与导出为高级会员功能；基础备注已向普通用户开放；其他分类支持自定义 emoji。"""
     _, headers = await _create_user(db_session, "bill_features", vip=False)
 
     resp = await client.post("/api/v1/books", json={"start_date": "2000-01-01", "end_date": "2099-12-31", "title": "测试账本"}, headers=headers)
-    book_id = resp.json()["data"]["id"]
+    book_data = resp.json()["data"]
+    book_id = book_data["id"]
+    invite_code = book_data["invite_code"]
 
     base_bill = {"category": "餐饮", "amount": 10.5, "payer": "我"}
 
@@ -78,15 +80,16 @@ async def test_bill_vip_features(client: AsyncClient, db_session: AsyncSession):
     resp = await client.post(f"/api/v1/books/{book_id}/bills", json=base_bill, headers=headers)
     assert resp.status_code == 200
 
-    # 普通用户：带备注被拦截
+    # 普通用户：带备注也可记账（已放开）
     resp = await client.post(
         f"/api/v1/books/{book_id}/bills",
         json={**base_bill, "remark": "好吃"},
         headers=headers,
     )
-    assert resp.status_code == 403
+    assert resp.status_code == 200
+    assert resp.json()["data"]["remark"] == "好吃"
 
-    # 普通用户：不计入分账被拦截
+    # 普通用户：不计入分账仍被拦截
     resp = await client.post(
         f"/api/v1/books/{book_id}/bills",
         json={**base_bill, "exclude_from_split": True},
@@ -100,8 +103,11 @@ async def test_bill_vip_features(client: AsyncClient, db_session: AsyncSession):
 
     # 高级会员：备注 + 不计入分账 + 自定义 emoji 均可用
     _, vip_headers = await _create_user(db_session, "bill_features_vip", vip=True)
-    # 账本级鉴权：会员须先通过邀请加入账本，才能在其中记账
-    resp = await client.post(f"/api/v1/books/{book_id}/join", headers=vip_headers)
+    resp = await client.post(
+        f"/api/v1/books/{book_id}/join",
+        json={"invite_code": invite_code},
+        headers=vip_headers,
+    )
     assert resp.status_code == 200
     resp = await client.post(
         f"/api/v1/books/{book_id}/bills",

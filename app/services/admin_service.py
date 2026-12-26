@@ -70,6 +70,7 @@ async def delete_user(db: AsyncSession, user_id: int) -> None:
                 select(BookMember).where(
                     BookMember.book_id == book_id,
                     BookMember.user_id.is_not(None),
+                    BookMember.is_active.is_(True),
                 )
             )
         ).scalars().all()

@@ -13,15 +13,10 @@ from app.services.bill_service import create_bill, delete_bill, get_bills, updat
 router = APIRouter()
 
 
-def _check_vip_bill_features(user: User, remark: str | None, exclude_from_split: bool | None) -> None:
-    """备注与不计入分账为高级会员专属功能。"""
+def _check_vip_bill_features(user: User, exclude_from_split: bool | None) -> None:
+    """不计入分账为高级会员专属功能（备注已对所有用户开放）。"""
     if user.vip:
         return
-    if remark:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": 403, "message": "填写备注是高级会员专属功能"},
-        )
     if exclude_from_split:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -33,19 +28,30 @@ def _check_vip_bill_features(user: User, remark: str | None, exclude_from_split:
     "/books/{book_id}/bills",
     response_model=ApiResponse[BillListData],
     summary="获取账单列表",
-    description="获取账本下的账单，按日期分组降序排列。支持按日期、分类筛选。",
+    description="获取账本下的账单，按日期分组降序排列。支持按日期、分类、付款人、关键词筛选及分页。",
 )
 async def list_bills(
     book_id: int,
     date: str | None = Query(None, description="按日期筛选，格式 YYYY-MM-DD"),
     category: str | None = Query(None, description="按分类筛选，如「餐饮」"),
+    payer_member_id: int | None = Query(None, description="按付款人成员 ID 筛选"),
+    keyword: str | None = Query(None, max_length=64, description="按分类/备注/付款人关键词搜索"),
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(50, ge=1, le=200, description="每页条数"),
     current_user: User = Depends(require_book_member),
     db: AsyncSession = Depends(get_db),
 ):
-    """获取账单列表 — 账单页 onLoad/onShow 调用。"""
-    data = await get_bills(db, book_id, date=date, category=category, page=page, size=size)
+    """获取账单列表 — 账单页 onLoad/onShow 及筛选/分页调用。"""
+    data = await get_bills(
+        db,
+        book_id,
+        date=date,
+        category=category,
+        payer_member_id=payer_member_id,
+        keyword=keyword,
+        page=page,
+        size=size,
+    )
     return ok(data)
 
 
@@ -62,7 +68,7 @@ async def add_bill(
     db: AsyncSession = Depends(get_db),
 ):
     """添加账单 — 记一笔页面点击确认。"""
-    _check_vip_bill_features(current_user, body.remark, body.exclude_from_split)
+    _check_vip_bill_features(current_user, body.exclude_from_split)
     data = await create_bill(
         db,
         book_id=book_id,
@@ -80,6 +86,11 @@ async def add_bill(
         exclude_from_split=body.exclude_from_split,
         split_participants=body.split_participants,
         member_aliases=body.member_aliases,
+        split_type=body.split_type,
+        split_details=body.split_details,
+        receipt_image=body.receipt_image,
+        schedule_id=body.schedule_id,
+        actor=current_user,
     )
     return ok(data)
 
@@ -98,7 +109,7 @@ async def edit_bill(
     db: AsyncSession = Depends(get_db),
 ):
     """更新账单 — 编辑模式保存修改。"""
-    _check_vip_bill_features(current_user, body.remark, body.exclude_from_split)
+    _check_vip_bill_features(current_user, body.exclude_from_split)
     data = await update_bill(
         db,
         bill_id=bill_id,
@@ -116,6 +127,11 @@ async def edit_bill(
         exclude_from_split=body.exclude_from_split,
         split_participants=body.split_participants,
         member_aliases=body.member_aliases,
+        split_type=body.split_type,
+        split_details=body.split_details,
+        receipt_image=body.receipt_image,
+        schedule_id=body.schedule_id,
+        actor=current_user,
     )
     return ok(data)
 
@@ -133,5 +149,5 @@ async def remove_bill(
     db: AsyncSession = Depends(get_db),
 ):
     """删除账单 — 编辑模式确认删除。"""
-    await delete_bill(db, bill_id, book_id=book_id)
+    await delete_bill(db, bill_id, book_id=book_id, actor=current_user)
     return ok(message="账单已删除")

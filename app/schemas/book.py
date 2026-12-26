@@ -19,11 +19,31 @@ class MemberInfo(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class InviteCodeResponse(BaseModel):
+    """重置邀请码响应。"""
+
+    invite_code: str
+
+
+class CustomCategoryItem(BaseModel):
+    """自定义账单分类。"""
+
+    name: str = Field(..., min_length=1, max_length=16)
+    icon: str = Field("📦", max_length=16)
+
+
+class LockBookRequest(BaseModel):
+    """结账锁定/解锁请求体。"""
+
+    locked: bool
+
+
 class BookDetail(BaseModel):
     """账本详情。"""
 
     id: int
     creator_id: int
+    invite_code: str | None = ""
     title: str
     cover: str | None = ""
     cover_color: str | None = "#4A90D9"
@@ -32,8 +52,14 @@ class BookDetail(BaseModel):
     end_date: str | None = ""
     ended: bool = False
     vip: bool = False
+    base_currency: str = "CNY"
+    budget: float | None = None
+    is_locked: bool = False
+    custom_categories: list[CustomCategoryItem] | None = None
     member_count: int = 0
+    total_amount: float = 0
     members: list[MemberInfo] = []
+    claimable_members: list[MemberInfo] = []
     member_aliases: dict[str, str] | None = None
     created_at: datetime
     updated_at: datetime | None = None
@@ -46,6 +72,7 @@ class BookListItem(BaseModel):
 
     id: int
     creator_id: int
+    invite_code: str | None = ""
     title: str
     cover: str | None = ""
     cover_color: str | None = "#4A90D9"
@@ -54,8 +81,14 @@ class BookListItem(BaseModel):
     end_date: str | None = ""
     ended: bool = False
     vip: bool = False
+    base_currency: str = "CNY"
+    budget: float | None = None
+    is_locked: bool = False
+    custom_categories: list[CustomCategoryItem] | None = None
     member_count: int = 0
+    total_amount: float = 0
     members: list[MemberInfo] = []
+    claimable_members: list[MemberInfo] = []
     member_aliases: dict[str, str] | None = None
     created_at: datetime
     updated_at: datetime | None = None
@@ -82,6 +115,9 @@ class UpdateBookRequest(BaseModel):
     cover_color: str | None = Field(None, max_length=16)
     start_date: str | None = Field(None, pattern=DATE_PATTERN)
     end_date: str | None = Field(None, pattern=DATE_PATTERN)
+    base_currency: str | None = Field(None, max_length=3)
+    budget: float | None = Field(None, ge=0, description="预算金额，传 0 清除预算")
+    custom_categories: list[CustomCategoryItem] | None = None
 
 
 class UpdateBookAliasesRequest(BaseModel):

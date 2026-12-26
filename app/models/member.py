@@ -31,6 +31,10 @@ class BookMember(Base):
     avatar: Mapped[str | None] = mapped_column(String(512), nullable=True)
     avatar_color: Mapped[str | None] = mapped_column(String(16), nullable=True)
     is_creator: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("1"), nullable=False
+    )
+    left_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     joined_at: Mapped[datetime] = mapped_column(
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),

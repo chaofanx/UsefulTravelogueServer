@@ -11,13 +11,17 @@ class BillItem(BaseModel):
     id: int
     category: str
     icon: str | None = ""
-    amount: float = Field(..., description="折算后的人民币金额")
+    amount: float = Field(..., description="折算后账本基准币种金额")
     currency: str = "CNY"
-    original_amount: float | None = Field(None, description="原币种金额，仅非人民币账单有值")
-    exchange_rate: float | None = Field(None, description="记账时 1 单位原币种折合人民币")
+    original_amount: float | None = Field(None, description="原币种金额，仅非基准币种账单有值")
+    exchange_rate: float | None = Field(None, description="记账时 1 单位原币种折合基准币种")
     payer: str
     payer_member_id: int | None = None
     split_member_ids: list[int] | None = None
+    split_type: str = "equal"
+    split_details: dict[str, float] | None = None
+    receipt_image: str | None = ""
+    schedule_id: int | None = None
     time: str | None = ""
     date: str | None = ""
     remark: str | None = ""
@@ -44,6 +48,10 @@ class BillListData(BaseModel):
 
     groups: list[BillGroup]
     total_amount: float = 0
+    total: int = 0
+    page: int = 1
+    size: int = 50
+    has_more: bool = False
 
 
 class CreateBillRequest(BaseModel):
@@ -70,6 +78,14 @@ class CreateBillRequest(BaseModel):
     exclude_from_split: bool | None = Field(
         None, description="是否不计入分账（高级会员功能）"
     )
+    split_type: str = Field(
+        "equal", description="分摊方式：equal/exact/shares/percentage/pool"
+    )
+    split_details: dict[str, float] | None = Field(
+        None, description="按金额/份数/比例分摊时的 {member_id: 数值} 映射"
+    )
+    receipt_image: str | None = Field(None, max_length=512, description="小票/凭证图片 URL")
+    schedule_id: int | None = Field(None, description="关联的行程 ID")
     split_participants: list[str] | None = Field(
         None, description="分账参与人名称列表；null/空 = 全员参与"
     )
@@ -79,6 +95,8 @@ class CreateBillRequest(BaseModel):
 
     @model_validator(mode="after")
     def _require_payer(self):
+        if self.split_type == "pool":
+            return self
         if not self.payer and self.payer_member_id is None:
             raise ValueError("payer 与 payer_member_id 至少传一个")
         return self
@@ -97,6 +115,10 @@ class UpdateBillRequest(BaseModel):
     split_member_ids: list[int] | None = Field(
         None, description="分账参与人成员 ID 列表，优先于 split_participants"
     )
+    split_type: str | None = Field(None, description="equal/exact/shares/percentage/pool")
+    split_details: dict[str, float] | None = None
+    receipt_image: str | None = Field(None, max_length=512)
+    schedule_id: int | None = None
     remark: str | None = Field(None, max_length=200)
     date: str | None = Field(None, max_length=16)
     time: str | None = Field(None, max_length=8)

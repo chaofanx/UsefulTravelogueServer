@@ -75,18 +75,37 @@ async def test_non_member_cannot_access_book_resources(
 async def test_non_member_book_detail_hides_members(
     client: AsyncClient, db_session: AsyncSession
 ):
-    """邀请落地页：非成员可见账本基本信息，但看不到成员名单。"""
+    """邀请落地页：非成员须持有效邀请码才可见账本基本信息，且看不到成员名单与邀请码。"""
     _, owner = await _user(db_session, "detail_owner")
     _, stranger = await _user(db_session, "detail_stranger")
     book_id, _, _ = await _book_with_bill(client, owner)
 
-    resp = await client.get(f"/api/v1/books/{book_id}", headers=stranger)
+    owner_data = (await client.get(f"/api/v1/books/{book_id}", headers=owner)).json()["data"]
+    assert len(owner_data["members"]) == 1
+    invite_code = owner_data["invite_code"]
+    assert invite_code
+
+    # 无邀请码或错误邀请码 → 403
+    assert (await client.get(f"/api/v1/books/{book_id}", headers=stranger)).status_code == 403
+    assert (
+        await client.get(f"/api/v1/books/{book_id}?invite_code=wrong", headers=stranger)
+    ).status_code == 403
+
+    # 持正确邀请码 → 返回脱敏预览
+    resp = await client.get(
+        f"/api/v1/books/{book_id}?invite_code={invite_code}", headers=stranger
+    )
+    assert resp.status_code == 200
     data = resp.json()["data"]
     assert data["title"] == "权限测试"
     assert data["members"] == []
+    assert data["invite_code"] == ""
+    assert data["total_amount"] == 0.0
 
-    resp = await client.get(f"/api/v1/books/{book_id}", headers=owner)
-    assert len(resp.json()["data"]["members"]) == 1
+    # 账本列表聚合 total_amount 正确
+    books_resp = (await client.get("/api/v1/books", headers=owner)).json()["data"]["books"]
+    target = next(b for b in books_resp if b["id"] == book_id)
+    assert target["total_amount"] == 10.0
 
 
 @pytest.mark.asyncio
@@ -97,9 +116,12 @@ async def test_member_can_access_but_only_creator_can_dissolve(
     _, guest = await _user(db_session, "mem_guest")
     book_id, bill_id, _ = await _book_with_bill(client, owner)
     base = f"/api/v1/books/{book_id}"
+    invite_code = (await client.get(base, headers=owner)).json()["data"]["invite_code"]
 
-    # 被邀请者加入后成为成员
-    assert (await client.post(f"{base}/join", headers=guest)).status_code == 200
+    # 被邀请者凭邀请码加入后成为成员
+    assert (
+        await client.post(f"{base}/join", json={"invite_code": invite_code}, headers=guest)
+    ).status_code == 200
     assert (await client.get(f"{base}/bills", headers=guest)).status_code == 200
     resp = await client.put(f"{base}/bills/{bill_id}", json={"amount": 20}, headers=guest)
     assert resp.status_code == 200

@@ -11,10 +11,14 @@ class AddMemberRequest(BaseModel):
 
 
 class JoinBookRequest(BaseModel):
-    """加入账本请求体（可选）。昵称重名时客户端带上改过的昵称重试。"""
+    """加入账本请求体。必须提供匹配的邀请码；可选认领已有占位成员。"""
 
+    invite_code: str = Field(..., min_length=1, max_length=32, description="账本邀请码")
     nickname: str | None = Field(
         None, min_length=1, max_length=32, description="在本账本内使用的昵称，默认用个人资料昵称"
+    )
+    claim_member_id: int | None = Field(
+        None, description="认领账本中已有的未绑定占位成员 ID"
     )
 
 

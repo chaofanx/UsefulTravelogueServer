@@ -1,14 +1,26 @@
 """用户模块接口。"""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import limiter
 from app.models.user import User
 from app.schemas.common import ApiResponse, ok
-from app.schemas.user import LoginResponse, UpdateProfileRequest, UserProfileResponse, WechatLoginRequest
-from app.services.user_service import get_user_profile, update_user_profile, wechat_login
+from app.schemas.user import (
+    LoginResponse,
+    UpdateProfileRequest,
+    UserProfileResponse,
+    UserStatisticsData,
+    WechatLoginRequest,
+)
+from app.services.user_service import (
+    get_user_profile,
+    get_user_statistics,
+    update_user_profile,
+    wechat_login,
+)
 
 router = APIRouter()
 
@@ -19,7 +31,9 @@ router = APIRouter()
     summary="微信登录",
     description="小程序启动时调用，通过微信 code 换取 openid 并返回 JWT token。",
 )
+@limiter.limit("20/minute")
 async def login(
+    request: Request,
     body: WechatLoginRequest,
     db: AsyncSession = Depends(get_db),
 ):
@@ -80,3 +94,18 @@ async def update_profile(
         avatar=body.avatar,
     )
     return ok(profile)
+
+
+@router.get(
+    "/user/statistics",
+    response_model=ApiResponse[UserStatisticsData],
+    summary="获取个人跨账本统计",
+    description="汇总当前用户在全部参与账本中的出行次数、累计天数、个人支出、分类与年度分布。",
+)
+async def get_statistics_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """获取个人跨账本统计 — 个人中心「我的统计」页面调用。"""
+    data = await get_user_statistics(db, current_user)
+    return ok(data)

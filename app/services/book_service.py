@@ -1,6 +1,7 @@
 """账本业务逻辑。"""
 
 import datetime as dt
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,10 +9,12 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.models.bill import Bill
-from app.models.book import Book
+from app.models.book import Book, generate_invite_code
 from app.models.member import BookMember
 from app.models.schedule import Schedule
 from app.models.user import User
+from app.services.audit_service import log_book_action
+from app.services.exchange_rate_service import validate_currency
 from app.utils.constants import get_avatar_color, today_str
 
 
@@ -29,6 +32,33 @@ def _validate_range(start: str | None, end: str | None) -> tuple[str, str]:
     if s > e:
         raise BadRequestError("开始日期不能晚于结束日期")
     return s.isoformat(), e.isoformat()
+
+
+async def ensure_book_unlocked(db: AsyncSession, book_id: int) -> None:
+    """校验账本未结账锁定；已锁定则拒绝写操作。"""
+    locked = (
+        await db.execute(select(Book.is_locked).where(Book.id == book_id))
+    ).scalar_one_or_none()
+    if locked:
+        raise ForbiddenError("账本已结账锁定，请先由创建者解锁后再操作")
+
+
+async def set_book_lock(
+    db: AsyncSession, book_id: int, locked: bool, user: User | None = None
+) -> dict:
+    """结账锁定或解锁账本。"""
+    book = await _get_book(db, book_id)
+    book.is_locked = locked
+    await db.flush()
+    await log_book_action(
+        db,
+        book_id,
+        user,
+        "book_lock" if locked else "book_unlock",
+        "结账锁定了账本" if locked else "解除了账本锁定",
+    )
+    totals = await _load_book_totals(db, [book.id])
+    return _format_book_item(book, total_amount=totals.get(book.id, 0.0))
 
 
 async def ensure_date_in_book_range(db: AsyncSession, book_id: int, date_str: str) -> None:
@@ -59,10 +89,13 @@ async def get_book_list(db: AsyncSession, user: User) -> dict:
     Returns:
         包含 books 列表和 total 的字典。
     """
-    # 先查出用户所在的所有 book_members，按 book_id 分组
+    # 先查出用户所在的所有活跃 book_members，按 book_id 分组
     member_subquery = (
         select(BookMember.book_id)
-        .where(BookMember.user_id == user.id)
+        .where(
+            BookMember.user_id == user.id,
+            BookMember.is_active.is_(True),
+        )
         .distinct()
         .subquery()
     )
@@ -77,10 +110,11 @@ async def get_book_list(db: AsyncSession, user: User) -> dict:
         .order_by(Book.updated_at.desc())
     )
     books = result.unique().scalars().all()
+    totals = await _load_book_totals(db, [b.id for b in books])
 
     book_list = []
     for book in books:
-        book_list.append(_format_book_item(book))
+        book_list.append(_format_book_item(book, total_amount=totals.get(book.id, 0.0)))
 
     return {"books": book_list, "total": len(book_list)}
 
@@ -168,8 +202,9 @@ async def get_book_detail(db: AsyncSession, book_id: int) -> dict:
         LookupError: 账本不存在时抛出。
     """
     book = await _get_book(db, book_id)
+    totals = await _load_book_totals(db, [book.id])
 
-    return _format_book_item(book)
+    return _format_book_item(book, total_amount=totals.get(book.id, 0.0))
 
 
 async def update_book(
@@ -180,25 +215,11 @@ async def update_book(
     cover_color: str | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
+    base_currency: str | None = None,
+    budget: float | None = None,
+    custom_categories: list[dict] | None = None,
 ) -> dict:
-    """更新账本信息。
-
-    Args:
-        db: 数据库会话。
-        book_id: 账本 ID。
-        title: 新名称。
-        cover: 新封面。
-        cover_color: 新底色。
-        start_date: 新旅行开始日期。
-        end_date: 新旅行结束日期。
-
-    Returns:
-        更新后的账本详情字典。
-
-    Raises:
-        BadRequestError: 历史账本未补填旅行范围、范围不合法，
-            或新范围无法包含已有账单/行程时抛出。
-    """
+    """更新账本信息。"""
     book = await _get_book(db, book_id)
 
     if not book.start_date or not book.end_date:
@@ -219,9 +240,24 @@ async def update_book(
         book.cover = cover
     if cover_color is not None:
         book.cover_color = cover_color
+    if base_currency is not None:
+        book.base_currency = validate_currency(base_currency)
+    if budget is not None:
+        book.budget = None if budget == 0 else round(budget, 2)
+    if custom_categories is not None:
+        cleaned_cats = []
+        seen_names: set[str] = set()
+        for item in custom_categories[:20]:
+            name = str(item.get("name", "")).strip()
+            icon = str(item.get("icon", "📦")).strip() or "📦"
+            if name and name not in seen_names:
+                seen_names.add(name)
+                cleaned_cats.append({"name": name[:16], "icon": icon[:16]})
+        book.custom_categories = cleaned_cats or None
 
     await db.flush()
-    return _format_book_item(book)
+    totals = await _load_book_totals(db, [book.id])
+    return _format_book_item(book, total_amount=totals.get(book.id, 0.0))
 
 
 async def _ensure_range_covers_records(
@@ -280,7 +316,8 @@ async def update_book_aliases(
     cleaned = {k: v for k, v in member_aliases.items() if v}
     book.member_aliases = cleaned if cleaned else None
     await db.flush()
-    return _format_book_item(book)
+    totals = await _load_book_totals(db, [book.id])
+    return _format_book_item(book, total_amount=totals.get(book.id, 0.0))
 
 
 async def _get_book(db: AsyncSession, book_id: int) -> Book:
@@ -303,10 +340,37 @@ async def _get_book(db: AsyncSession, book_id: int) -> Book:
     return book
 
 
-def _format_book_item(book: Book) -> dict:
-    """将 Book ORM 对象格式化为前端需要的字典。"""
+async def reset_invite_code(db: AsyncSession, book_id: int) -> dict:
+    """重置账本邀请码，旧邀请链接立即失效。"""
+    book = await _get_book(db, book_id)
+    book.invite_code = generate_invite_code()
+    await db.flush()
+    return {"invite_code": book.invite_code}
+
+
+async def _load_book_totals(db: AsyncSession, book_ids: list[int]) -> dict[int, float]:
+    """批量聚合每个账本的支出总额（单条 GROUP BY SQL，避免 N+1）。"""
+    if not book_ids:
+        return {}
+    rows = (
+        await db.execute(
+            select(Bill.book_id, func.coalesce(func.sum(Bill.amount), 0))
+            .where(Bill.book_id.in_(book_ids))
+            .group_by(Bill.book_id)
+        )
+    ).all()
+    return {
+        book_id: float(Decimal(str(total)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        for book_id, total in rows
+    }
+
+
+def _format_book_item(book: Book, total_amount: float = 0.0) -> dict:
+    """将 Book ORM 对象格式化为前端需要的字典（仅返回活跃成员）。"""
     members = []
     for m in book.members:
+        if not m.is_active:
+            continue
         member_dict = {
             "id": m.id,
             "user_id": m.user_id,
@@ -319,6 +383,7 @@ def _format_book_item(book: Book) -> dict:
     return {
         "id": book.id,
         "creator_id": book.creator_id,
+        "invite_code": book.invite_code or "",
         "title": book.title,
         "cover": book.cover or "",
         "cover_color": book.cover_color or "#4A90D9",
@@ -328,7 +393,12 @@ def _format_book_item(book: Book) -> dict:
         # 今天晚于结束日期即已结束；结束日当天仍算进行中
         "ended": bool(book.end_date and today_str() > book.end_date),
         "vip": book.vip,
+        "base_currency": book.base_currency or "CNY",
+        "budget": float(book.budget) if book.budget is not None else None,
+        "is_locked": bool(book.is_locked),
+        "custom_categories": book.custom_categories or None,
         "member_count": len(members),
+        "total_amount": total_amount,
         "members": members,
         "member_aliases": book.member_aliases,
         "created_at": book.created_at,

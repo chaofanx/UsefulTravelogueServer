@@ -1,6 +1,8 @@
 """账本模块接口。"""
 
-from fastapi import APIRouter, Depends, Request
+import secrets
+
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -10,11 +12,14 @@ from app.core.dependencies import (
     require_book_creator,
     require_book_member,
 )
+from app.core.exceptions import ForbiddenError
 from app.models.user import User
 from app.schemas.book import (
     BookDetail,
     BookListData,
     CreateBookRequest,
+    InviteCodeResponse,
+    LockBookRequest,
     UpdateBookAliasesRequest,
     UpdateBookRequest,
 )
@@ -25,6 +30,8 @@ from app.services.book_service import (
     delete_book,
     get_book_detail,
     get_book_list,
+    reset_invite_code,
+    set_book_lock,
     update_book,
     update_book_aliases,
 )
@@ -85,21 +92,47 @@ async def create_book_endpoint(
     "/books/{book_id}",
     response_model=ApiResponse[BookDetail],
     summary="获取账本详情",
-    description="成员获取账本完整信息（含成员列表）。非成员（如被邀请者）仅返回基本信息，用于邀请落地页。",
+    description="成员获取账本完整信息（含成员列表与邀请码）。非成员必须携带匹配的 invite_code 才能预览基本信息。",
 )
 async def get_book(
     book_id: int,
+    invite_code: str | None = Query(None, description="非成员预览邀请页时必填的邀请码"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """获取账本详情 — 账本各页面初次加载时调用。
-
-    邀请落地页需要让尚未加入的用户看到账本标题/封面，因此不要求成员身份；
-    非成员拿不到成员名单和别名。
-    """
+    """获取账本详情 — 账本各页面初次加载及邀请落地页调用。"""
     data = await get_book_detail(db, book_id)
     if not await is_book_member(db, book_id, current_user):
-        data = {**data, "members": [], "member_aliases": None}
+        expected = data.get("invite_code") or ""
+        if not invite_code or not expected or not secrets.compare_digest(invite_code, expected):
+            raise ForbiddenError("邀请链接无效或已过期")
+        claimable = [m for m in data["members"] if m.get("user_id") is None]
+        data = {
+            **data,
+            "members": [],
+            "claimable_members": claimable,
+            "member_aliases": None,
+            "invite_code": "",
+            "total_amount": 0.0,
+        }
+    else:
+        data = {**data, "claimable_members": []}
+    return ok(data)
+
+
+@router.post(
+    "/books/{book_id}/invite-code/reset",
+    response_model=ApiResponse[InviteCodeResponse],
+    summary="重置账本邀请码",
+    description="生成新的邀请码，旧邀请链接立即失效。仅创建者可操作。",
+)
+async def reset_book_invite_code(
+    book_id: int,
+    _: User = Depends(require_book_creator),
+    db: AsyncSession = Depends(get_db),
+):
+    """重置邀请码 — 仅创建者。"""
+    data = await reset_invite_code(db, book_id)
     return ok(data)
 
 
@@ -124,7 +157,30 @@ async def update_book_endpoint(
         cover_color=body.cover_color,
         start_date=body.start_date,
         end_date=body.end_date,
+        base_currency=body.base_currency,
+        budget=body.budget,
+        custom_categories=(
+            [c.model_dump() for c in body.custom_categories]
+            if body.custom_categories is not None
+            else None
+        ),
     )
+    return ok(data)
+
+
+@router.post(
+    "/books/{book_id}/lock",
+    response_model=ApiResponse[BookDetail],
+    summary="结账锁定/解锁账本",
+    description="锁定后仅可查看，禁止增删改账单/行程/结算/公费池。仅创建者可操作。",
+)
+async def lock_book_endpoint(
+    book_id: int,
+    body: LockBookRequest,
+    current_user: User = Depends(require_book_creator),
+    db: AsyncSession = Depends(get_db),
+):
+    data = await set_book_lock(db, book_id, body.locked, current_user)
     return ok(data)
 
 

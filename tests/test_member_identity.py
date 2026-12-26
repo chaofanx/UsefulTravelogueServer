@@ -144,8 +144,11 @@ async def test_duplicate_nicknames_are_distinguished_by_id(
 
 @pytest.mark.asyncio
 async def test_remove_member_cleans_bill_references(client: AsyncClient, db_session: AsyncSession):
+    """有历史账单的成员被软删除，保留历史账务与分账；无历史记录的成员物理删除。"""
+    from app.models.member import BookMember
+
     _, headers = await _user(db_session, "id_remove")
-    book_id, ids = await _book(client, headers, ["甲", "乙"])
+    book_id, ids = await _book(client, headers, ["甲", "乙", "丙"])
     bill_id = (
         await client.post(
             f"/api/v1/books/{book_id}/bills",
@@ -159,17 +162,33 @@ async def test_remove_member_cleans_bill_references(client: AsyncClient, db_sess
         )
     ).json()["data"]["id"]
 
-    resp = await client.delete(f"/api/v1/books/{book_id}/members/{ids['乙']}", headers=headers)
-    assert resp.status_code == 200
+    # 无历史的丙 → 物理删除
+    assert (await client.delete(f"/api/v1/books/{book_id}/members/{ids['丙']}", headers=headers)).status_code == 200
+    assert (await db_session.execute(select(BookMember).where(BookMember.id == ids["丙"]))).scalar_one_or_none() is None
+
+    # 有历史的乙、甲 → 软删除，账单与分账完整保留
+    assert (await client.delete(f"/api/v1/books/{book_id}/members/{ids['乙']}", headers=headers)).status_code == 200
+    assert (await client.delete(f"/api/v1/books/{book_id}/members/{ids['甲']}", headers=headers)).status_code == 200
 
     bill = (await db_session.execute(select(Bill).where(Bill.id == bill_id))).scalar_one()
     await db_session.refresh(bill)
-    assert bill.split_member_ids == [ids["甲"]]
-    assert bill.split_participants == ["甲"]
+    assert bill.split_member_ids == [ids["甲"], ids["乙"]]
+    assert bill.payer_member_id == ids["甲"]
 
-    # 移除付款人：账单保留昵称快照，成员 ID 置空，不影响其他账单读取
-    resp = await client.delete(f"/api/v1/books/{book_id}/members/{ids['甲']}", headers=headers)
-    assert resp.status_code == 200
+    m_a = (await db_session.execute(select(BookMember).where(BookMember.id == ids["甲"]))).scalar_one()
+    assert m_a.is_active is False and m_a.left_at is not None
+
     groups = (await client.get(f"/api/v1/books/{book_id}/bills", headers=headers)).json()["data"]["groups"]
     assert groups[0]["bills"][0]["payer"] == "甲"
-    assert groups[0]["bills"][0]["payer_member_id"] is None
+    assert groups[0]["bills"][0]["payer_member_id"] == ids["甲"]
+
+    # 分账仍正确反映乙欠甲 30
+    s = (await client.get(f"/api/v1/books/{book_id}/settlements", headers=headers)).json()["data"]["settlements"]
+    assert len(s) == 1
+    assert s[0]["from_user"]["member_id"] == ids["乙"]
+    assert s[0]["to_user"]["member_id"] == ids["甲"]
+    assert s[0]["amount"] == 30.0
+
+    # 活跃成员列表不包含已软删除成员
+    book = (await client.get(f"/api/v1/books/{book_id}", headers=headers)).json()["data"]
+    assert [m["nickname"] for m in book["members"]] == [m["nickname"] for m in book["members"] if m["nickname"] not in ("甲", "乙")]

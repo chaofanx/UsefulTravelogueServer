@@ -10,6 +10,7 @@ class SettleUser(BaseModel):
 
     id: int
     member_id: int | None = None
+    user_id: int | None = None
     nickname: str
     avatar: str | None = ""
     avatar_color: str | None = ""
