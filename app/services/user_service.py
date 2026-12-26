@@ -284,7 +284,7 @@ async def _exchange_wechat_code(code: str) -> str:
         # 开发模式：直接使用 code 作为 openid（方便本地测试）
         return f"dev_openid_{code}"
 
-    import httpx
+    import httpx2 as httpx
 
     url = "https://api.weixin.qq.com/sns/jscode2session"
     params = {

@@ -1,7 +1,7 @@
 """结算记录（已还款标记）测试。"""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token

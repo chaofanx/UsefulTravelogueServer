@@ -1,7 +1,7 @@
 """VIP 限制与系统配置接口测试。"""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token

@@ -14,11 +14,11 @@
 ## 技术栈
 
 - **Python** 3.12+（开发环境 3.14）
-- **FastAPI** 0.136.3 — 异步 Web 框架
-- **SQLAlchemy** 2.0.50 — 异步 ORM（MySQL 驱动 `asyncmy`）
+- **FastAPI** 0.168.5 — 异步 Web 框架
+- **SQLAlchemy** 2.1.10 — 异步 ORM（MySQL 驱动 `asyncmy`）
 - **MySQL** 9.0 — 数据库
-- **Alembic** 1.18.4 — 数据库迁移
-- **JWT**（`python-jose`）— 认证授权
+- **Alembic** 1.20.1 — 数据库迁移
+- **JWT**（`PyJWT`）— 认证授权
 - **SQLAdmin** — 管理后台，挂载在 `/admin`
 - **openpyxl** — Excel 导出
 

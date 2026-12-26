@@ -15,8 +15,10 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# 从环境变量覆盖数据库 URL（优先使用 .env 中的 DATABASE_URL）
-database_url = os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
+# 数据库 URL 优先级：环境变量 DATABASE_URL > .env 配置 > alembic.ini
+from app.core.config import settings  # noqa: E402
+
+database_url = os.getenv("DATABASE_URL") or settings.DATABASE_URL
 if database_url:
     config.set_main_option("sqlalchemy.url", database_url)
 

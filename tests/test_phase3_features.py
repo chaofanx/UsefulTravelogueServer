@@ -1,7 +1,7 @@
 """Phase 3 功能测试：账单多维筛选与搜索、虚拟成员认领、个人跨账本统计。"""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token

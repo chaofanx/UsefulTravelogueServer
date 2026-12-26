@@ -1,7 +1,7 @@
 """账本旅行范围：创建必填、账单/行程日期校验、范围修改、已结束标识。"""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token

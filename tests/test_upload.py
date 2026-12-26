@@ -4,7 +4,7 @@ import base64
 from io import BytesIO
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 

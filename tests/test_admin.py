@@ -5,7 +5,7 @@ SQLAdmin 使用自己的 session_maker（连真实引擎），不走测试里回
 """
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

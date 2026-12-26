@@ -1,7 +1,7 @@
 """账本级鉴权测试：非成员不可访问，成员可访问，仅创建者可解散/改别名。"""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token

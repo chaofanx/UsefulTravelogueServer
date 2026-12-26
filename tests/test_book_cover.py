@@ -1,7 +1,7 @@
 """账本随机封面测试 — 创建默认封面与管理后台重置封面。"""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings

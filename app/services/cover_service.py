@@ -4,7 +4,7 @@ import asyncio
 import logging
 import uuid
 
-import httpx
+import httpx2 as httpx
 from fastapi import Request
 
 from app.core.config import settings

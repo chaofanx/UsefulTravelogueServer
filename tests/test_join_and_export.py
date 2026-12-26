@@ -3,7 +3,7 @@
 from io import BytesIO
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from openpyxl import load_workbook
 from sqlalchemy.ext.asyncio import AsyncSession
 

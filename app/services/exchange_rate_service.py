@@ -12,7 +12,7 @@ import logging
 import time
 from decimal import ROUND_HALF_UP, Decimal
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError

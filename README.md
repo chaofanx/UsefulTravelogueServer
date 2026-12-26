@@ -14,11 +14,11 @@ Backend API service for Useful Travelogue (好用旅记), a WeChat Mini Program 
 ## Tech Stack
 
 - **Python** 3.12+ (developed on 3.14)
-- **FastAPI** 0.136.3 — async web framework
-- **SQLAlchemy** 2.0.50 — async ORM (`asyncmy` driver for MySQL)
+- **FastAPI** 0.168.5 — async web framework
+- **SQLAlchemy** 2.1.10 — async ORM (`asyncmy` driver for MySQL)
 - **MySQL** 9.0 — database
-- **Alembic** 1.18.4 — database migrations
-- **JWT** (`python-jose`) — authentication and authorization
+- **Alembic** 1.20.1 — database migrations
+- **JWT** (`PyJWT`) — authentication and authorization
 - **SQLAdmin** — admin panel mounted at `/admin`
 - **openpyxl** — Excel export
 
