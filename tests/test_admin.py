@@ -10,15 +10,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import BadRequestError, NotFoundError
 from app.models.book import Book
 from app.models.member import BookMember
 from app.models.user import User
 from app.services.admin_service import delete_user, set_user_vip
 from app.services.system_service import (
     KEY_ABOUT,
+    get_ai_config,
+    get_site_config,
+    get_uapi_config,
+    get_wechat_config,
+    mask_api_key,
+    set_ai_config,
     set_config_value,
     set_other_emojis,
+    set_site_config,
+    set_uapi_config,
+    set_wechat_config,
 )
 
 LOGIN = {"username": settings.ADMIN_USERNAME, "password": settings.ADMIN_PASSWORD}
@@ -116,3 +125,150 @@ async def test_system_config_reflected_in_miniapp_api(
     await set_other_emojis(db_session, ["🧳", "🎒", "🗺️"])
     resp = await client.get("/api/v1/system/emojis")
     assert resp.json()["data"]["emojis"] == ["🧳", "🎒", "🗺️"]
+
+
+@pytest.mark.asyncio
+async def test_admin_ai_config_persistence_and_key_masking(db_session: AsyncSession):
+    """AI 配置保存在数据库 system_configs 中；留空保留原 Key，勾选清空可移除。"""
+    assert mask_api_key("") == ""
+    assert mask_api_key("12345678") == "****"
+    assert mask_api_key("sk-prod1234569a2f") == "sk-p****9a2f"
+
+    default_cfg = await get_ai_config(db_session)
+    assert default_cfg["enabled"] is False
+    assert default_cfg["api_key"] == ""
+
+    with pytest.raises(BadRequestError):
+        await set_ai_config(
+            db_session,
+            enabled=True,
+            api_base_url="ftp://invalid-url",
+            api_key="sk-test-123456",
+        )
+
+    saved = await set_ai_config(
+        db_session,
+        enabled=True,
+        api_base_url="https://api.deepseek.com/v1",
+        api_key="sk-prod1234569a2f",
+        text_model="deepseek-chat",
+        vision_model="",
+        timeout_seconds=200,
+    )
+    assert saved["enabled"] is True
+    assert saved["api_base_url"] == "https://api.deepseek.com/v1"
+    assert saved["api_key"] == "sk-prod1234569a2f"
+    assert saved["vision_model"] == "deepseek-chat"  # 留空默认复用文本模型
+    assert saved["timeout_seconds"] == 120.0  # 自动 clamp 到上限 120s
+
+    # 留空 api_key 保留原有 Key
+    updated = await set_ai_config(
+        db_session,
+        enabled=False,
+        api_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        api_key="",
+        text_model="qwen-plus",
+        vision_model="qwen-vl-plus",
+        timeout_seconds=45,
+    )
+    assert updated["enabled"] is False
+    assert updated["api_key"] == "sk-prod1234569a2f"
+    assert updated["vision_model"] == "qwen-vl-plus"
+
+    # clear_api_key=True 明确清空 Key
+    cleared = await set_ai_config(
+        db_session,
+        enabled=False,
+        api_base_url="https://api.openai.com/v1",
+        api_key="",
+        clear_api_key=True,
+    )
+    assert cleared["api_key"] == ""
+
+
+@pytest.mark.asyncio
+async def test_admin_system_page_renders_all_config_forms(client: AsyncClient):
+    """登录后访问 /admin/system 可看到全部可视化配置表单。"""
+    login_resp = await client.post("/admin/login", data=LOGIN, follow_redirects=False)
+    assert login_resp.status_code in (302, 303)
+
+    resp = await client.get("/admin/system")
+    assert resp.status_code == 200
+    for field in (
+        "wechat_app_id",
+        "wechat_app_secret",
+        "wechat_dev_mode_fallback",
+        "ai_enabled",
+        "ai_api_base_url",
+        "ai_api_key",
+        "ai_text_model",
+        "ai_vision_model",
+        "ai_timeout_seconds",
+        "uapi_enabled",
+        "uapi_base_url",
+        "uapi_token",
+        "public_base_url",
+        "max_upload_size_mb",
+        "微信小程序登录配置",
+        "AI 智能记账配置",
+        "随机风景封面配置",
+        "站点与文件上传配置",
+    ):
+        assert field in resp.text, f"/admin/system 缺少 {field}"
+
+
+@pytest.mark.asyncio
+async def test_admin_wechat_uapi_site_config_persistence(db_session: AsyncSession):
+    """微信、UApi 与站点/上传配置持久化、密钥保留/清空及参数校验。"""
+    from app.services.user_service import _exchange_wechat_code
+
+    # 微信：默认允许开发模式
+    w_def = await get_wechat_config(db_session)
+    assert w_def["dev_mode_fallback"] is True
+    assert await _exchange_wechat_code(db_session, "abc") == "dev_openid_abc"
+
+    # 微信：保存凭据、留空保留 Secret、关闭 dev_mode_fallback 后清空会拒绝登录
+    w_saved = await set_wechat_config(
+        db_session, app_id="wx123", app_secret="sec-1234567890", dev_mode_fallback=False
+    )
+    assert w_saved["app_id"] == "wx123"
+    assert w_saved["app_secret"] == "sec-1234567890"
+    w_keep = await set_wechat_config(
+        db_session, app_id="wx456", app_secret="", dev_mode_fallback=False
+    )
+    assert w_keep["app_secret"] == "sec-1234567890"
+    w_clear = await set_wechat_config(
+        db_session, app_id="", app_secret="", clear_app_secret=True, dev_mode_fallback=False
+    )
+    assert w_clear["app_secret"] == ""
+    with pytest.raises(ValueError):
+        await _exchange_wechat_code(db_session, "abc")
+
+    # UApi：URL 校验、留空保留 Token、明确清空
+    with pytest.raises(BadRequestError):
+        await set_uapi_config(db_session, enabled=True, base_url="ftp://bad")
+    u_saved = await set_uapi_config(
+        db_session, enabled=True, base_url="https://uapis.cn/", token="tok-abcdef1234"
+    )
+    assert u_saved["base_url"] == "https://uapis.cn"
+    assert u_saved["token"] == "tok-abcdef1234"
+    u_keep = await set_uapi_config(
+        db_session, enabled=False, base_url="https://uapis.cn", token=""
+    )
+    assert u_keep["enabled"] is False
+    assert u_keep["token"] == "tok-abcdef1234"
+    u_clear = await set_uapi_config(
+        db_session, enabled=False, base_url="https://uapis.cn", token="", clear_token=True
+    )
+    assert u_clear["token"] == ""
+
+    # 站点与上传：URL 校验、去除末尾斜杠、大小 clamp
+    with pytest.raises(BadRequestError):
+        await set_site_config(db_session, public_base_url="not-a-url", max_upload_size_mb=10)
+    s_saved = await set_site_config(
+        db_session, public_base_url="https://api.example.com/", max_upload_size_mb=999
+    )
+    assert s_saved["public_base_url"] == "https://api.example.com"
+    assert s_saved["max_upload_size_mb"] == 50
+    s_loaded = await get_site_config(db_session)
+    assert s_loaded == s_saved

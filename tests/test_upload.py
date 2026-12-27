@@ -112,3 +112,23 @@ async def test_upload_reject_non_image(client: AsyncClient, db_session: AsyncSes
     )
     assert resp.status_code == 400
     assert resp.json()["code"] == 400
+
+
+@pytest.mark.asyncio
+async def test_upload_respects_db_max_upload_size_mb(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """上传大小限制读取后台 site_config 配置。"""
+    from app.services.system_service import set_site_config
+
+    headers = await _create_user(db_session, "upload_limit")
+    await set_site_config(db_session, max_upload_size_mb=1)
+
+    oversized = b"\x89PNG\r\n\x1a\n" + b"0" * (1024 * 1024 + 16)
+    resp = await client.post(
+        "/api/v1/upload",
+        files={"file": ("big.png", oversized, "image/png")},
+        headers=headers,
+    )
+    assert resp.status_code == 400
+    assert "1MB" in resp.json()["message"]

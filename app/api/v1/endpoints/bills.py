@@ -1,13 +1,23 @@
 """账单模块接口。"""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import require_book_member
+from app.core.rate_limit import limiter
 from app.models.user import User
 from app.schemas.common import ApiResponse, ok
-from app.schemas.bill import BillItem, BillListData, CreateBillRequest, UpdateBillRequest
+from app.schemas.bill import (
+    BillDraft,
+    BillItem,
+    BillListData,
+    CreateBillRequest,
+    ParseBillReceiptRequest,
+    ParseBillTextRequest,
+    UpdateBillRequest,
+)
+from app.services.ai_bill_service import parse_bill_from_receipt, parse_bill_from_text
 from app.services.bill_service import create_bill, delete_bill, get_bills, update_bill
 
 router = APIRouter()
@@ -22,6 +32,53 @@ def _check_vip_bill_features(user: User, exclude_from_split: bool | None) -> Non
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": 403, "message": "不计入分账是高级会员专属功能"},
         )
+
+
+def _check_vip_ai_feature(user: User) -> None:
+    """AI 智能记账为高级会员专属功能。"""
+    if not user.vip:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": 403, "message": "AI 智能记账是高级会员专属功能"},
+        )
+
+
+@router.post(
+    "/books/{book_id}/bills/parse-text",
+    response_model=ApiResponse[BillDraft],
+    summary="AI 解析自然语言记账",
+    description="根据自然语言描述解析出账单草稿供前端回填确认（高级会员专属）。",
+)
+@limiter.limit("20/minute")
+async def parse_bill_text(
+    request: Request,
+    book_id: int,
+    body: ParseBillTextRequest,
+    current_user: User = Depends(require_book_member),
+    db: AsyncSession = Depends(get_db),
+):
+    _check_vip_ai_feature(current_user)
+    draft = await parse_bill_from_text(db, book_id, body.text)
+    return ok(draft)
+
+
+@router.post(
+    "/books/{book_id}/bills/parse-receipt",
+    response_model=ApiResponse[BillDraft],
+    summary="AI 识别小票图片",
+    description="读取已上传的小票/订单截图并识别出账单草稿供前端回填确认（高级会员专属）。",
+)
+@limiter.limit("10/minute")
+async def parse_bill_receipt(
+    request: Request,
+    book_id: int,
+    body: ParseBillReceiptRequest,
+    current_user: User = Depends(require_book_member),
+    db: AsyncSession = Depends(get_db),
+):
+    _check_vip_ai_feature(current_user)
+    draft = await parse_bill_from_receipt(db, book_id, body.image_url)
+    return ok(draft)
 
 
 @router.get(

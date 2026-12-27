@@ -134,3 +134,36 @@ class UpdateBillRequest(BaseModel):
     member_aliases: dict[str, str] | None = Field(
         None, description="成员别名映射"
     )
+
+
+class ParseBillTextRequest(BaseModel):
+    """自然语言解析账单请求体。"""
+
+    text: str = Field(..., min_length=1, max_length=500, description="自然语言记账描述")
+
+
+class ParseBillReceiptRequest(BaseModel):
+    """小票图片 OCR 解析请求体。"""
+
+    image_url: str = Field(
+        ..., min_length=1, max_length=512, description="已通过 /upload 上传的小票图片路径或 URL"
+    )
+
+
+class BillDraft(BaseModel):
+    """AI 识别生成的账单草稿（前端回填确认后再正式记账）。"""
+
+    amount: float | None = Field(None, description="识别出的金额")
+    currency: str = Field("CNY", description="识别出的币种代码")
+    category: str = Field("其他", description="归类后的分类名称")
+    date: str | None = Field(None, description="消费日期 YYYY-MM-DD")
+    time: str | None = Field(None, description="消费时间 HH:MM")
+    payer_member_id: int | None = Field(None, description="匹配到的付款人成员 ID")
+    payer_name: str | None = Field(None, description="识别出的付款人原文名称")
+    split_type: str = Field("equal", description="分摊方式：equal/exact/shares/percentage/pool")
+    split_member_ids: list[int] | None = Field(None, description="匹配到的参与分摊成员 ID 列表")
+    split_details: dict[str, float] | None = Field(None, description="按金额/份数/比例分摊明细")
+    remark: str = Field("", description="识别出的商家或消费备注")
+    receipt_image: str | None = Field(None, description="小票凭证图片路径")
+    confidence: float | None = Field(None, ge=0, le=1, description="识别置信度 0~1")
+    raw_summary: str = Field("", description="模型给出的简短识别说明")

@@ -17,13 +17,23 @@ from app.models.member import BookMember
 from app.models.user import User
 from app.services import cover_service
 from app.services.admin_service import delete_user, reset_book_cover, set_user_vip
+from app.services.ai_bill_service import test_ai_connection
 from app.services.member_service import remove_member
 from app.services.system_service import (
     KEY_ABOUT,
     get_about_info,
+    get_ai_config,
     get_other_emojis,
+    get_site_config,
+    get_uapi_config,
+    get_wechat_config,
+    mask_api_key,
+    set_ai_config,
     set_config_value,
     set_other_emojis,
+    set_site_config,
+    set_uapi_config,
+    set_wechat_config,
 )
 
 
@@ -137,11 +147,12 @@ class BookAdmin(ModelView, model=Book):
         add_in_detail=True,
     )
     async def reset_cover(self, request: Request):
-        rel = await cover_service.fetch_random_landscape_cover()
-        if not rel:
-            raise HTTPException(status_code=502, detail="获取随机封面失败，请稍后重试")
-        url = cover_service.absolutize_url(request, rel)
         async with self.session_maker(expire_on_commit=False) as session:
+            rel = await cover_service.fetch_random_landscape_cover(session)
+            if not rel:
+                raise HTTPException(status_code=502, detail="获取随机封面失败，请检查后台 UApi 随机封面配置")
+            site_cfg = await get_site_config(session)
+            url = cover_service.absolutize_url(request, rel, site_cfg["public_base_url"])
             for pk in _pks(request):
                 try:
                     await reset_book_cover(session, pk, url)
@@ -251,27 +262,139 @@ def make_system_view(session_maker):
         @expose("/system", methods=["GET", "POST"])
         async def system(self, request: Request):
             message = None
+            message_type = "info"
             async with session_maker(expire_on_commit=False) as session:
                 if request.method == "POST":
                     form = await request.form()
                     if "about" in form:
                         await set_config_value(session, KEY_ABOUT, str(form["about"]).strip())
+                        await session.commit()
                         message = "关于信息已保存"
+                        message_type = "success"
                     elif "emojis" in form:
                         raw = str(form["emojis"]).replace("，", " ").replace(",", " ")
                         items = [e for e in raw.split() if e]
                         if items:
                             await set_other_emojis(session, items)
+                            await session.commit()
                             message = "emoji 列表已保存"
+                            message_type = "success"
                         else:
                             message = "emoji 列表不能为空"
-                    await session.commit()
+                            message_type = "danger"
+                    elif form.get("section") == "wechat":
+                        await set_wechat_config(
+                            session,
+                            app_id=str(form.get("wechat_app_id") or ""),
+                            app_secret=str(form.get("wechat_app_secret") or ""),
+                            clear_app_secret=form.get("clear_wechat_secret") == "on",
+                            dev_mode_fallback=form.get("wechat_dev_mode_fallback") == "on",
+                        )
+                        await session.commit()
+                        message = "微信小程序登录配置已保存，立即生效"
+                        message_type = "success"
+                    elif form.get("section") == "uapi":
+                        try:
+                            saved_uapi = await set_uapi_config(
+                                session,
+                                enabled=form.get("uapi_enabled") == "on",
+                                base_url=str(form.get("uapi_base_url") or ""),
+                                token=str(form.get("uapi_token") or ""),
+                                clear_token=form.get("clear_uapi_token") == "on",
+                            )
+                            await session.commit()
+                            if form.get("uapi_action") == "test":
+                                site_cfg_cur = await get_site_config(session)
+                                ok_conn, detail = await cover_service.test_uapi_connection(
+                                    saved_uapi, site_cfg_cur["max_upload_size_mb"]
+                                )
+                                message = f"随机封面配置已保存；{detail}"
+                                message_type = "success" if ok_conn else "danger"
+                            else:
+                                message = "随机封面配置已保存，立即生效"
+                                message_type = "success"
+                        except BadRequestError as e:
+                            message = str(e)
+                            message_type = "danger"
+                    elif form.get("section") == "site":
+                        max_mb_raw = str(form.get("max_upload_size_mb") or "10").strip()
+                        try:
+                            max_mb_val = int(max_mb_raw)
+                            await set_site_config(
+                                session,
+                                public_base_url=str(form.get("public_base_url") or ""),
+                                max_upload_size_mb=max_mb_val,
+                            )
+                            await session.commit()
+                            message = "站点与上传配置已保存，立即生效"
+                            message_type = "success"
+                        except (ValueError, BadRequestError) as e:
+                            message = str(e) if isinstance(e, BadRequestError) else "最大上传大小必须是 1~50 之间的整数（MB）"
+                            message_type = "danger"
+                    elif form.get("section") == "ai":
+                        timeout_raw = str(form.get("ai_timeout_seconds") or "30").strip()
+                        try:
+                            timeout_val = float(timeout_raw)
+                        except ValueError:
+                            timeout_val = None
+                        if timeout_val is None:
+                            message = "超时时间必须是数字"
+                            message_type = "danger"
+                        else:
+                            try:
+                                saved_cfg = await set_ai_config(
+                                    session,
+                                    enabled=form.get("ai_enabled") == "on",
+                                    api_base_url=str(form.get("ai_api_base_url") or ""),
+                                    api_key=str(form.get("ai_api_key") or ""),
+                                    clear_api_key=form.get("clear_api_key") == "on",
+                                    text_model=str(form.get("ai_text_model") or ""),
+                                    vision_model=str(form.get("ai_vision_model") or ""),
+                                    timeout_seconds=timeout_val,
+                                )
+                                await session.commit()
+                                if form.get("ai_action") == "test":
+                                    ok_conn, detail = await test_ai_connection(saved_cfg)
+                                    message = f"AI 配置已保存；{detail}"
+                                    message_type = "success" if ok_conn else "danger"
+                                else:
+                                    message = "AI 智能记账配置已保存，立即生效"
+                                    message_type = "success"
+                            except BadRequestError as e:
+                                message = str(e)
+                                message_type = "danger"
                 about = await get_about_info(session)
                 emojis = await get_other_emojis(session)
+                ai_cfg = await get_ai_config(session)
+                wechat_cfg = await get_wechat_config(session)
+                uapi_cfg = await get_uapi_config(session)
+                site_cfg = await get_site_config(session)
             return await self.templates.TemplateResponse(
                 request,
                 "system.html",
-                context={"about": about, "emojis_text": " ".join(emojis), "message": message},
+                context={
+                    "about": about,
+                    "emojis_text": " ".join(emojis),
+                    "ai_enabled": ai_cfg["enabled"],
+                    "ai_api_base_url": ai_cfg["api_base_url"],
+                    "ai_text_model": ai_cfg["text_model"],
+                    "ai_vision_model": ai_cfg["vision_model"],
+                    "ai_timeout_seconds": ai_cfg["timeout_seconds"],
+                    "ai_has_key": bool(ai_cfg["api_key"]),
+                    "ai_api_key_masked": mask_api_key(ai_cfg["api_key"]),
+                    "wechat_app_id": wechat_cfg["app_id"],
+                    "wechat_has_secret": bool(wechat_cfg["app_secret"]),
+                    "wechat_secret_masked": mask_api_key(wechat_cfg["app_secret"]),
+                    "wechat_dev_mode_fallback": wechat_cfg["dev_mode_fallback"],
+                    "uapi_enabled": uapi_cfg["enabled"],
+                    "uapi_base_url": uapi_cfg["base_url"],
+                    "uapi_has_token": bool(uapi_cfg["token"]),
+                    "uapi_token_masked": mask_api_key(uapi_cfg["token"]),
+                    "public_base_url": site_cfg["public_base_url"],
+                    "max_upload_size_mb": site_cfg["max_upload_size_mb"],
+                    "message": message,
+                    "message_type": message_type,
+                },
             )
 
     return SystemView

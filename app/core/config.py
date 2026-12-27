@@ -30,24 +30,12 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 days
 
-    # ---- 微信小程序 ----
-    WECHAT_APP_ID: str = ""
-    WECHAT_APP_SECRET: str = ""
-
-    # ---- 管理后台（HTTP Basic 认证）----
+    # ---- 管理后台（引导登录凭据）----
     ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = "admin123"
 
-    # ---- 文件上传 ----
+    # ---- 文件上传目录（启动时挂载 StaticFiles，对应 Docker Volume）----
     UPLOAD_DIR: str = "uploads"
-    MAX_UPLOAD_SIZE_MB: int = 10
-
-    # ---- UApi（uapis.cn）随机图接口 ----
-    UAPI_BASE_URL: str = "https://uapis.cn"
-    UAPI_TOKEN: str = ""  # 为空则跳过随机封面，安全降级
-
-    # ---- 站点对外地址（拼接封面等绝对 URL，为空时回退 request.base_url）----
-    PUBLIC_BASE_URL: str = ""
 
     @property
     def cors_origins(self) -> list[str]:

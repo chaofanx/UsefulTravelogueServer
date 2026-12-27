@@ -51,15 +51,6 @@ async def db_session(engine) -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest.fixture(autouse=True)
-def _stub_wechat_dev_mode(monkeypatch):
-    """保持测试离线：强制使用微信登录开发模式，避免受本地 .env 真实密钥影响。"""
-    from app.core.config import settings
-
-    monkeypatch.setattr(settings, "WECHAT_APP_ID", "")
-    monkeypatch.setattr(settings, "WECHAT_APP_SECRET", "")
-
-
-@pytest.fixture(autouse=True)
 def _disable_rate_limit(monkeypatch):
     """测试默认关闭限流，避免不同用例之间相互干扰；限流专项测试可自行开启。"""
     from app.core.rate_limit import limiter
@@ -74,7 +65,7 @@ def _stub_random_cover(monkeypatch):
     需要验证随机封面行为的测试可自行再 monkeypatch 覆盖。
     """
 
-    async def _fake_fetch() -> str:
+    async def _fake_fetch(*args, **kwargs) -> str:
         return ""
 
     monkeypatch.setattr(

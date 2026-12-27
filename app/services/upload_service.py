@@ -41,7 +41,7 @@ def _validate_and_compress_to_webp(content: bytes) -> bytes:
         raise ValueError("无效的图片文件") from exc
 
 
-async def save_upload_file(file: UploadFile) -> str:
+async def save_upload_file(file: UploadFile, max_upload_size_mb: int = 10) -> str:
     """保存上传的图片文件（校验并压缩为 WebP），返回相对访问路径（/uploads/<filename>.webp）。"""
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -61,11 +61,11 @@ async def save_upload_file(file: UploadFile) -> str:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"code": 400, "message": "文件内容为空"},
         )
-    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    max_bytes = max_upload_size_mb * 1024 * 1024
     if len(content) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": 400, "message": f"文件大小不能超过 {settings.MAX_UPLOAD_SIZE_MB}MB"},
+            detail={"code": 400, "message": f"文件大小不能超过 {max_upload_size_mb}MB"},
         )
 
     try:

@@ -219,10 +219,6 @@ def test_validate_production_secrets():
 
 @pytest.mark.asyncio
 async def test_rate_limiter_returns_429(client: AsyncClient, monkeypatch):
-    from app.core.config import settings
-
-    monkeypatch.setattr(settings, "WECHAT_APP_ID", "")
-    monkeypatch.setattr(settings, "WECHAT_APP_SECRET", "")
     monkeypatch.setattr(limiter, "enabled", True)
     limiter.reset()
     hit_429 = False

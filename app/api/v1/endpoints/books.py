@@ -25,6 +25,7 @@ from app.schemas.book import (
 )
 from app.schemas.common import ApiResponse, ok
 from app.services import cover_service
+from app.services.system_service import get_site_config
 from app.services.book_service import (
     create_book,
     delete_book,
@@ -72,9 +73,12 @@ async def create_book_endpoint(
     """
     cover = body.cover
     if not cover:
-        rel_cover = await cover_service.fetch_random_landscape_cover()
+        rel_cover = await cover_service.fetch_random_landscape_cover(db)
         if rel_cover:
-            cover = cover_service.absolutize_url(request, rel_cover)
+            site_cfg = await get_site_config(db)
+            cover = cover_service.absolutize_url(
+                request, rel_cover, site_cfg["public_base_url"]
+            )
     data = await create_book(
         db,
         user=current_user,

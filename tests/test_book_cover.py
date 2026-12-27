@@ -11,6 +11,7 @@ from app.models.book import Book
 from app.models.user import User
 from app.services import cover_service
 from app.services.admin_service import reset_book_cover
+from app.services.system_service import set_site_config, set_uapi_config
 
 # 导入时绑定原始函数（conftest 的 autouse fixture 会将模块属性桩掉，
 # 服务级测试需要用原始实现）
@@ -32,7 +33,7 @@ async def test_create_book_default_random_cover(
 ):
     """创建账本未上传封面时，默认使用随机风景图（绝对 URL）。"""
 
-    async def _fake_fetch() -> str:
+    async def _fake_fetch(*args, **kwargs) -> str:
         return "/uploads/random-cover.jpg"
 
     monkeypatch.setattr(
@@ -53,7 +54,7 @@ async def test_create_book_manual_cover_kept(
 ):
     """用户手动上传的封面保持原样，不触发随机封面。"""
 
-    async def _should_not_be_called() -> str:
+    async def _should_not_be_called(*args, **kwargs) -> str:
         raise AssertionError("不应请求随机封面")
 
     monkeypatch.setattr(
@@ -101,37 +102,61 @@ async def test_reset_book_cover_service(db_session: AsyncSession):
 
 
 @pytest.mark.asyncio
-async def test_fetch_random_landscape_cover_without_token(monkeypatch):
-    """未配置 UAPI_TOKEN 时直接返回空字符串。"""
-    monkeypatch.setattr(settings, "UAPI_TOKEN", "")
-    assert await _real_fetch() == ""
+async def test_fetch_random_landscape_cover_without_token(db_session: AsyncSession):
+    """未配置 UApi Token 或未启用时直接返回空字符串。"""
+    await set_uapi_config(
+        db_session, enabled=True, base_url="https://uapis.cn", token="", clear_token=True
+    )
+    assert await _real_fetch(db_session) == ""
+
+    await set_uapi_config(
+        db_session, enabled=False, base_url="https://uapis.cn", token="fake-token"
+    )
+    assert await _real_fetch(db_session) == ""
 
 
 @pytest.mark.asyncio
-async def test_fetch_random_landscape_cover_saves_file(tmp_path, monkeypatch):
-    """下载成功时图片写入上传目录并返回相对路径。"""
-    monkeypatch.setattr(settings, "UAPI_TOKEN", "fake-token")
+async def test_fetch_random_landscape_cover_saves_file(
+    db_session: AsyncSession, tmp_path, monkeypatch
+):
+    """下载成功时图片写入上传目录并返回相对路径；absolutize_url 优先使用后台 public_base_url。"""
+    await set_uapi_config(
+        db_session, enabled=True, base_url="https://uapis.cn", token="fake-token"
+    )
+    await set_site_config(db_session, public_base_url="https://cdn.example.com/", max_upload_size_mb=10)
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
 
-    async def _fake_download():
+    async def _fake_download(*args, **kwargs):
         return (b"\xff\xd8fake-jpeg-bytes", ".jpg")
 
     monkeypatch.setattr(cover_service, "_download_random_landscape", _fake_download)
 
-    rel_path = await _real_fetch()
+    rel_path = await _real_fetch(db_session)
     assert rel_path.startswith("/uploads/")
     assert rel_path.endswith(".jpg")
     saved = tmp_path / rel_path.removeprefix("/uploads/")
     assert saved.read_bytes() == b"\xff\xd8fake-jpeg-bytes"
 
+    class _DummyReq:
+        base_url = "http://internal:8000/"
+
+    assert (
+        cover_service.absolutize_url(_DummyReq(), rel_path, "https://cdn.example.com")
+        == f"https://cdn.example.com{rel_path}"
+    )
+
 
 @pytest.mark.asyncio
-async def test_fetch_random_landscape_cover_download_failure(monkeypatch):
+async def test_fetch_random_landscape_cover_download_failure(
+    db_session: AsyncSession, monkeypatch
+):
     """下载抛异常时返回空字符串（静默降级）。"""
-    monkeypatch.setattr(settings, "UAPI_TOKEN", "fake-token")
+    await set_uapi_config(
+        db_session, enabled=True, base_url="https://uapis.cn", token="fake-token"
+    )
 
-    async def _boom():
+    async def _boom(*args, **kwargs):
         raise RuntimeError("network down")
 
     monkeypatch.setattr(cover_service, "_download_random_landscape", _boom)
-    assert await _real_fetch() == ""
+    assert await _real_fetch(db_session) == ""

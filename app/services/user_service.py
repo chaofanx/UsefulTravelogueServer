@@ -7,7 +7,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.bill import Bill
 from app.models.book import Book
@@ -19,6 +18,7 @@ from app.services.member_identity import (
     unique_name_map,
 )
 from app.services.settlement_service import CENT, ZERO, compute_bill_shares
+from app.services.system_service import get_wechat_config
 from app.utils.constants import get_color_for_category, get_icon_for_category
 
 
@@ -43,7 +43,7 @@ async def wechat_login(
         ValueError: 微信 API 调用失败时抛出。
     """
     # 1. 通过微信 API 用 code 换取 openid
-    openid = await _exchange_wechat_code(code)
+    openid = await _exchange_wechat_code(db, code)
 
     # 2. 查找或创建用户
     result = await db.execute(select(User).where(User.openid == openid))
@@ -274,22 +274,26 @@ async def get_user_statistics(db: AsyncSession, user: User) -> dict:
     }
 
 
-async def _exchange_wechat_code(code: str) -> str:
+async def _exchange_wechat_code(db: AsyncSession, code: str) -> str:
     """通过微信 code2session 接口换取 openid。
 
-    在开发环境中，如果没有配置微信 AppID，会使用 code 本身做 openid。
-    生产环境中必须配置正确的微信 AppID 和 AppSecret。
+    从数据库 system_configs 读取微信 AppID/AppSecret；
+    未配置且开启 dev_mode_fallback 时使用 dev_openid_{code} 作为开发模式 openid。
     """
-    if not settings.WECHAT_APP_ID or not settings.WECHAT_APP_SECRET:
-        # 开发模式：直接使用 code 作为 openid（方便本地测试）
-        return f"dev_openid_{code}"
+    wechat_cfg = await get_wechat_config(db)
+    app_id = wechat_cfg["app_id"]
+    app_secret = wechat_cfg["app_secret"]
+    if not app_id or not app_secret:
+        if wechat_cfg["dev_mode_fallback"]:
+            return f"dev_openid_{code}"
+        raise ValueError("微信小程序登录尚未配置 AppID/AppSecret，请联系管理员在后台设置")
 
     import httpx2 as httpx
 
     url = "https://api.weixin.qq.com/sns/jscode2session"
     params = {
-        "appid": settings.WECHAT_APP_ID,
-        "secret": settings.WECHAT_APP_SECRET,
+        "appid": app_id,
+        "secret": app_secret,
         "js_code": code,
         "grant_type": "authorization_code",
     }

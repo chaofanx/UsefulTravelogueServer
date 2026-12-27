@@ -2,8 +2,236 @@
 {% block content %}
 <div class="col-12">
   {% if message %}
-  <div class="alert alert-info">{{ message }}</div>
+  <div class="alert alert-{{ message_type or 'info' }}">{{ message }}</div>
   {% endif %}
+
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h3 class="card-title mb-0">微信小程序登录配置</h3>
+      {% if wechat_app_id and wechat_has_secret %}
+      <span class="badge bg-success text-white">已配置</span>
+      {% elif wechat_dev_mode_fallback %}
+      <span class="badge bg-warning text-dark">开发模式</span>
+      {% else %}
+      <span class="badge bg-secondary text-white">未配置</span>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-3">
+        用于小程序登录时调用微信 <code>jscode2session</code> 换取 openid；保存后立即生效，无需重启服务。
+      </p>
+      <form method="post">
+        <input type="hidden" name="section" value="wechat" />
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="wechat_app_id">AppID</label>
+            <input id="wechat_app_id" type="text" name="wechat_app_id" class="form-control"
+              value="{{ wechat_app_id }}" placeholder="wx..." />
+          </div>
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="wechat_app_secret">
+              AppSecret
+              {% if wechat_has_secret %}
+              <span class="badge bg-success-lt ms-2">已配置：{{ wechat_secret_masked }}</span>
+              {% else %}
+              <span class="badge bg-secondary-lt ms-2">未配置</span>
+              {% endif %}
+            </label>
+            <input id="wechat_app_secret" type="password" name="wechat_app_secret" class="form-control"
+              autocomplete="new-password"
+              placeholder="{% if wechat_has_secret %}留空则保留当前已保存的 AppSecret{% else %}请输入微信小程序 AppSecret{% endif %}" />
+            {% if wechat_has_secret %}
+            <label class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" name="clear_wechat_secret" />
+              <span class="form-check-label text-danger">清空已保存的 AppSecret</span>
+            </label>
+            {% endif %}
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="wechat_dev_mode_fallback" {% if wechat_dev_mode_fallback %}checked{% endif %} />
+            <span class="form-check-label">未配置密钥时允许开发模式登录（使用 <code>dev_openid_{code}</code>，生产环境建议关闭）</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">保存微信配置</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h3 class="card-title mb-0">AI 智能记账配置（拍小票识别 / 一句话快记）</h3>
+      {% if ai_enabled and ai_has_key %}
+      <span class="badge bg-success text-white">已启用</span>
+      {% elif ai_enabled %}
+      <span class="badge bg-warning text-dark">已开启（未填 Key）</span>
+      {% else %}
+      <span class="badge bg-secondary text-white">未启用</span>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-3">
+        支持任意 OpenAI 兼容的 Chat Completions 接口；配置直接存储在数据库中，保存后立即生效，无需重启服务或配置环境变量。
+      </p>
+
+      <div class="mb-3">
+        <span class="text-muted me-2">快速填入预设：</span>
+        <button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1"
+          onclick="fillAiPreset('https://api.openai.com/v1', 'gpt-4o-mini', 'gpt-4o-mini')">OpenAI</button>
+        <button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1"
+          onclick="fillAiPreset('https://api.deepseek.com/v1', 'deepseek-chat', 'deepseek-chat')">DeepSeek</button>
+        <button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1"
+          onclick="fillAiPreset('https://dashscope.aliyuncs.com/compatible-mode/v1', 'qwen-plus', 'qwen-vl-plus')">通义千问</button>
+        <button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1"
+          onclick="fillAiPreset('https://open.bigmodel.cn/api/paas/v4', 'glm-4-flash', 'glm-4v-flash')">智谱 GLM</button>
+      </div>
+
+      <form method="post">
+        <input type="hidden" name="section" value="ai" />
+
+        <div class="mb-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="ai_enabled" {% if ai_enabled %}checked{% endif %} />
+            <span class="form-check-label">启用 AI 智能记账（仅高级会员可用，保存后立即生效，无需重启服务）</span>
+          </label>
+        </div>
+
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="ai_api_base_url">API Base URL</label>
+            <input id="ai_api_base_url" type="text" name="ai_api_base_url" class="form-control"
+              value="{{ ai_api_base_url }}" placeholder="https://api.openai.com/v1" required />
+          </div>
+
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="ai_api_key">
+              API Key
+              {% if ai_has_key %}
+              <span class="badge bg-success-lt ms-2">已配置：{{ ai_api_key_masked }}</span>
+              {% else %}
+              <span class="badge bg-secondary-lt ms-2">未配置</span>
+              {% endif %}
+            </label>
+            <input id="ai_api_key" type="password" name="ai_api_key" class="form-control"
+              autocomplete="new-password"
+              placeholder="{% if ai_has_key %}留空则保留当前已保存的 API Key{% else %}请输入 API Key（如 sk-...）{% endif %}" />
+            {% if ai_has_key %}
+            <label class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" name="clear_api_key" />
+              <span class="form-check-label text-danger">清空已保存的 API Key</span>
+            </label>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-4 mb-3">
+            <label class="form-label" for="ai_text_model">文本解析模型（一句话快记）</label>
+            <input id="ai_text_model" type="text" name="ai_text_model" class="form-control"
+              value="{{ ai_text_model }}" placeholder="gpt-4o-mini" />
+          </div>
+
+          <div class="col-md-4 mb-3">
+            <label class="form-label" for="ai_vision_model">视觉识别模型（拍小票）</label>
+            <input id="ai_vision_model" type="text" name="ai_vision_model" class="form-control"
+              value="{{ ai_vision_model }}" placeholder="留空默认复用文本模型" />
+          </div>
+
+          <div class="col-md-4 mb-3">
+            <label class="form-label" for="ai_timeout_seconds">请求超时时间（秒，5~120）</label>
+            <input id="ai_timeout_seconds" type="number" step="1" min="5" max="120" name="ai_timeout_seconds"
+              class="form-control" value="{{ ai_timeout_seconds }}" />
+          </div>
+        </div>
+
+        <div class="d-flex gap-2">
+          <button type="submit" name="ai_action" value="save" class="btn btn-primary">保存 AI 配置</button>
+          <button type="submit" name="ai_action" value="test" class="btn btn-outline-secondary">保存并测试连通性</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h3 class="card-title mb-0">随机风景封面配置（UApi）</h3>
+      {% if uapi_enabled and uapi_has_token %}
+      <span class="badge bg-success text-white">已启用</span>
+      {% elif uapi_enabled %}
+      <span class="badge bg-warning text-dark">已开启（未填 Token）</span>
+      {% else %}
+      <span class="badge bg-secondary text-white">未启用</span>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-3">
+        新建账本未上传封面或后台点击「重置为随机封面」时调用；未启用或获取失败时自动降级为纯色封面。
+      </p>
+      <form method="post">
+        <input type="hidden" name="section" value="uapi" />
+        <div class="mb-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="uapi_enabled" {% if uapi_enabled %}checked{% endif %} />
+            <span class="form-check-label">启用随机风景封面</span>
+          </label>
+        </div>
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="uapi_base_url">UApi Base URL</label>
+            <input id="uapi_base_url" type="text" name="uapi_base_url" class="form-control"
+              value="{{ uapi_base_url }}" placeholder="https://uapis.cn" required />
+          </div>
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="uapi_token">
+              UApi Token
+              {% if uapi_has_token %}
+              <span class="badge bg-success-lt ms-2">已配置：{{ uapi_token_masked }}</span>
+              {% else %}
+              <span class="badge bg-secondary-lt ms-2">未配置</span>
+              {% endif %}
+            </label>
+            <input id="uapi_token" type="password" name="uapi_token" class="form-control"
+              autocomplete="new-password"
+              placeholder="{% if uapi_has_token %}留空则保留当前已保存的 Token{% else %}请输入 UApi Token{% endif %}" />
+            {% if uapi_has_token %}
+            <label class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" name="clear_uapi_token" />
+              <span class="form-check-label text-danger">清空已保存的 Token</span>
+            </label>
+            {% endif %}
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" name="uapi_action" value="save" class="btn btn-primary">保存随机封面配置</button>
+          <button type="submit" name="uapi_action" value="test" class="btn btn-outline-secondary">保存并测试接口</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title mb-0">站点与文件上传配置</h3></div>
+    <div class="card-body">
+      <form method="post">
+        <input type="hidden" name="section" value="site" />
+        <div class="row">
+          <div class="col-md-8 mb-3">
+            <label class="form-label" for="public_base_url">站点对外地址（可选）</label>
+            <input id="public_base_url" type="text" name="public_base_url" class="form-control"
+              value="{{ public_base_url }}" placeholder="https://your-domain.com（留空则自动使用请求来源域名）" />
+            <div class="form-text">用于拼接随机封面等资源的绝对 URL；部署在反向代理后建议填写公网 HTTPS 域名。</div>
+          </div>
+          <div class="col-md-4 mb-3">
+            <label class="form-label" for="max_upload_size_mb">最大上传图片大小（MB，1~50）</label>
+            <input id="max_upload_size_mb" type="number" min="1" max="50" step="1" name="max_upload_size_mb"
+              class="form-control" value="{{ max_upload_size_mb }}" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">保存站点与上传配置</button>
+      </form>
+    </div>
+  </div>
 
   <div class="card mb-3">
     <div class="card-header"><h3 class="card-title">关于信息</h3></div>
@@ -26,4 +254,12 @@
     </div>
   </div>
 </div>
+
+<script>
+  function fillAiPreset(baseUrl, textModel, visionModel) {
+    document.getElementById('ai_api_base_url').value = baseUrl;
+    document.getElementById('ai_text_model').value = textModel;
+    document.getElementById('ai_vision_model').value = visionModel;
+  }
+</script>
 {% endblock %}

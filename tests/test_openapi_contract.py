@@ -57,3 +57,11 @@ def test_book_schemas_expose_expected_fields():
 
     member_info_props = schemas["MemberInfo"]["properties"]
     assert "user_id" in member_info_props, "MemberInfo 缺少字段 user_id"
+
+    bill_draft_props = schemas["BillDraft"]["properties"]
+    for field in (
+        "amount", "currency", "category", "date", "payer_member_id",
+        "split_type", "split_member_ids", "split_details",
+        "remark", "receipt_image", "confidence", "raw_summary",
+    ):
+        assert field in bill_draft_props, f"BillDraft 缺少字段 {field}"
