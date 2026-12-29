@@ -1,6 +1,6 @@
 {% extends "sqladmin/layout.html" %}
 {% block content %}
-<div class="col-12">
+<div class="col-12 d-block">
   {% if message %}
   <div class="alert alert-{{ message_type or 'info' }}">{{ message }}</div>
   {% endif %}
