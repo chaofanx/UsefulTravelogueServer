@@ -8,6 +8,8 @@ from app.models.pool_contribution import PoolContribution
 from app.models.schedule import Schedule
 from app.models.settlement_record import SettlementRecord
 from app.models.system_config import SystemConfig
+from app.models.tripmap_link import TripMapLink
+from app.models.tripmap_qr_session import TripMapQrSession
 from app.models.user import User
 
 __all__ = [
@@ -22,4 +24,6 @@ __all__ = [
     "PoolContribution",
     "PackingItem",
     "BookAuditLog",
+    "TripMapLink",
+    "TripMapQrSession",
 ]

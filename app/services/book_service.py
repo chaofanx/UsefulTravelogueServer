@@ -47,7 +47,7 @@ async def set_book_lock(
     db: AsyncSession, book_id: int, locked: bool, user: User | None = None
 ) -> dict:
     """结账锁定或解锁账本。"""
-    book = await _get_book(db, book_id)
+    book = await _get_book(db, book_id, for_update=True)
     book.is_locked = locked
     await db.flush()
     await log_book_action(
@@ -220,7 +220,7 @@ async def update_book(
     custom_categories: list[dict] | None = None,
 ) -> dict:
     """更新账本信息。"""
-    book = await _get_book(db, book_id)
+    book = await _get_book(db, book_id, for_update=True)
 
     if not book.start_date or not book.end_date:
         if not start_date or not end_date:
@@ -265,14 +265,16 @@ async def _ensure_range_covers_records(
 ) -> None:
     """新范围必须包含账本内所有已有账单和行程。"""
     for model, label in ((Bill, "账单"), (Schedule, "行程")):
-        lo, hi = (
+        # 当前读（MySQL FOR UPDATE），确保能看到等待账本锁期间刚同步的行程。
+        outside = (
             await db.execute(
-                select(func.min(model.date), func.max(model.date)).where(
-                    model.book_id == book_id
-                )
+                select(model.id)
+                .where(model.book_id == book_id, (model.date < start) | (model.date > end))
+                .limit(1)
+                .with_for_update()
             )
-        ).one()
-        if lo is not None and (lo < start or hi > end):
+        ).first()
+        if outside is not None:
             raise BadRequestError(f"已有{label}的日期超出新的旅行范围，请先调整该{label}")
 
 
@@ -320,13 +322,13 @@ async def update_book_aliases(
     return _format_book_item(book, total_amount=totals.get(book.id, 0.0))
 
 
-async def _get_book(db: AsyncSession, book_id: int) -> Book:
+async def _get_book(db: AsyncSession, book_id: int, *, for_update: bool = False) -> Book:
     """按 ID 加载账本（含成员及其用户、创建者）。
 
     Raises:
         NotFoundError: 账本不存在时抛出。
     """
-    result = await db.execute(
+    query = (
         select(Book)
         .where(Book.id == book_id)
         .options(
@@ -334,6 +336,9 @@ async def _get_book(db: AsyncSession, book_id: int) -> Book:
             selectinload(Book.creator),
         )
     )
+    if for_update:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    result = await db.execute(query)
     book = result.unique().scalar_one_or_none()
     if book is None:
         raise NotFoundError("账本不存在")

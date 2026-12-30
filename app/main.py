@@ -81,6 +81,8 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 async def log_requests(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
+    if request.url.path.startswith("/api/v1/integrations/tripmap/"):
+        response.headers["Cache-Control"] = "no-store"
     duration_ms = round((time.perf_counter() - start) * 1000, 2)
     logger.info(
         "http_request",

@@ -203,6 +203,18 @@ All endpoints are prefixed with `/api/v1`. Responses use a `{code, message, data
 | System | `GET /system/exchange-rates` | Currencies and CNY exchange rates |
 | Upload | `POST /upload` | Upload an image (avatar/cover), returns a relative `/uploads/...` path served by StaticFiles |
 
+## TripMap integration (optional)
+
+Apply migrations through `015` (`uv run alembic upgrade head`) before enabling the integration. Both apps keep their own accounts and databases and require an **existing book with matching travel dates**.
+
+- **QR scan (recommended):** Open the chosen trip in TripMap and generate a QR code valid for five minutes. In the mini program, open the matching book as its creator, scan the QR code, check the preview (trip title and travel dates), then explicitly confirm. TripMap polls privately to complete the link only after approval. Until the claim is made, approval is only a temporary reservation for that book.
+- **Manual pairing (fallback):** The book creator generates a one-use pairing code in the mini program (valid for ten minutes), then enters it in the matching TripMap trip.
+- A pending QR approval reserves the book and prevents other QR/manual pairing until it is cancelled, revoked, claimed or expires. Either side can cancel an unclaimed QR session; once claimed, cancel is not an unlink. The creator can revoke an approval or existing link in the mini program. If TripMap loses its first claim response, it can retry during the original five-minute window. After expiry, if the mini program shows the book is linked but TripMap did not save the response, revoke the link and start again.
+
+Authorized sync copies only scheduled stops (date, name, address, GCJ-02 coordinates, time and order); it does not change book dates, title, budget, bills or member data. Repeated sync updates the same imported stops instead of duplicating them. Stops removed from TripMap remain in the ledger; the sync result reports them as stale so the user can review them without silently breaking any linked bills. Imported fields are refreshed by subsequent TripMap syncs; notes remain local to the ledger and are never overwritten or imported (the optional wire field must be empty or null). Either side can revoke the link, and the book creator can also invalidate an unused code. Revocation retains all imported schedules.
+
+The link API is under `/api/v1/integrations/tripmap`. Book-specific status, pairing and revocation use the creator's JWT; the credential issued by `POST /link` is scoped to that book's TripMap sync and revocation only. The QR endpoints are under `/api/v1/integrations/tripmap/qr`: start generates a public scan code and a distinct private poll secret; preview and approve use the authenticated book creator; status and cancel require the poll secret. Encode only `tripmap-link:v1:<code>` in the QR, never the poll secret or link token. Keep the QR and pairing code private, use HTTPS in production, and store both poll secret and link token on the TripMap server only. The Useful Travelogue server stores only credential hashes and never exposes them in regular schedule or book responses. A locked book rejects pairing and sync; revocation is still available.
+
 ## Development Notes
 
 ### Testing

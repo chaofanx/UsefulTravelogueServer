@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from sqlalchemy import desc, select
+from sqlalchemy import case, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
@@ -24,7 +24,12 @@ async def get_schedules(db: AsyncSession, book_id: int) -> dict:
     result = await db.execute(
         select(Schedule)
         .where(Schedule.book_id == book_id)
-        .order_by(desc(Schedule.date), Schedule.id)
+        .order_by(
+            desc(Schedule.date),
+            case((Schedule.sort_order.is_(None), 1), else_=0),
+            Schedule.sort_order,
+            Schedule.id,
+        )
     )
     schedules = result.scalars().all()
 
@@ -196,12 +201,15 @@ def _format_schedule_item(schedule: Schedule) -> dict:
         "id": schedule.id,
         "location": schedule.location,
         "address": schedule.address or "",
-        "latitude": float(schedule.latitude) if schedule.latitude else None,
-        "longitude": float(schedule.longitude) if schedule.longitude else None,
+        "latitude": float(schedule.latitude) if schedule.latitude is not None else None,
+        "longitude": float(schedule.longitude) if schedule.longitude is not None else None,
         "period": schedule.period or "全天",
         "notes": schedule.notes or "",
         "date": schedule.date,
         "day_of_week": schedule.day_of_week or "",
         "contributor": schedule.contributor or "",
+        "start_time": schedule.start_time,
+        "sort_order": schedule.sort_order,
+        "tripmap_imported": schedule.tripmap_trip_key is not None,
         "created_at": schedule.created_at,
     }

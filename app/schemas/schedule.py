@@ -18,6 +18,9 @@ class ScheduleItem(BaseModel):
     date: str
     day_of_week: str | None = ""
     contributor: str | None = ""
+    start_time: str | None = None
+    sort_order: int | None = None
+    tripmap_imported: bool = False
     created_at: datetime
 
     model_config = {"from_attributes": True}

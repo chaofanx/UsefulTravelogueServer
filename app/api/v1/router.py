@@ -15,6 +15,8 @@ from app.api.v1.endpoints import (
     settlements,
     statistics,
     system,
+    tripmap,
+    tripmap_qr,
     uploads,
     users,
 )
@@ -35,3 +37,5 @@ router.include_router(exports.router, tags=["导出模块"])
 router.include_router(feedback.router, tags=["反馈模块"])
 router.include_router(system.router, tags=["系统模块"])
 router.include_router(uploads.router, tags=["上传模块"])
+router.include_router(tripmap.router, tags=["TripMap 联动"])
+router.include_router(tripmap_qr.router, tags=["TripMap 扫码联动"])
